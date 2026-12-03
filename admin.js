@@ -93,14 +93,19 @@
     $('#out').hidden = false;
     if (!S.role) { app.innerHTML = '<div class="card"><h2>No access yet</h2><p>You are logged in as ' + esc(S.session.user.email) + ', but this account has not been given access. Ask an ASA Kenya administrator to add you, then log in again.</p><p class="note">You will be taken back to the website in a few seconds.</p></div>'; setTimeout(function () { if (!S.role && /^\/admin(\/|$)/.test(location.pathname)) location.href = '/'; }, 6000); return; }
     S.profileName = (S.session.user.user_metadata && (S.session.user.user_metadata.full_name || S.session.user.user_metadata.name)) || '';
+    S.exec = null;
+    try { var ex = await api(function (t) { return DB.select('executive_members', 'select=position,chapter&user_id=eq.' + encodeURIComponent(S.session.user.id), t); }); S.exec = ex && ex[0] || null; } catch (e) { if (e && e.handled) return; }
     loadPreferences(); applyPreferences();
     S.admin = S.role === 'admin'; route();
   }
   function isAdmin() { return S.role === 'admin'; }
+  function isExec() { return !!S.exec || isAdmin(); }
 
   /* ---------------- routing between views ---------------- */
   function nav(active) {
     var b = [['home', 'Overview'], ['list', 'Opportunities'], ['new', 'Add opportunity'], ['profile', 'My profile'], ['customize', 'Customize dashboard']];
+    if (isExec()) b.push(['meetings', 'Meetings'], ['tasks', 'Tasks'], ['docs', 'Documents'], ['reports', 'Chapter reports']);
+    if (isAdmin()) b.push(['exec', 'Executive team']);
     if (isAdmin()) b.push(['access', 'Access requests']);
     if (isAdmin()) b.push(['subs', 'Student submissions']); b.push(['events', 'Events']); if (isAdmin()) b.push(['news', 'Announcements'], ['people', 'Sign-ups and portfolios'], ['staff', 'Staff and roles']);
     /* The two wrapper divs are closed by the browser at the end of the page fragment. */
@@ -115,6 +120,7 @@
     if (v === 'staff') return viewStaff();
     if (v === 'access') { if (!isAdmin()) { say('Only administrators can review access requests.', true); return viewHome(); } return viewAccessRequests(); }
     if (v === 'subs') return viewSubs();
+    if (['meetings', 'tasks', 'docs', 'reports', 'exec'].indexOf(v) >= 0) { if (v !== 'exec' && !isExec()) { say('The executive workspace is for executive members.', true); return viewHome(); } return window.ASA_EX.view(v); }
   }
   function route() { setPath('/admin'); if (S.preferences && S.preferences.startPage === 'list') viewList(); else viewHome(); }
   function setPath(p) { try { if (/^\/admin(\/|$)/.test(location.pathname) && location.pathname.replace(/\/$/, '') !== p) history.replaceState(null, '', p); } catch (e) { } }
@@ -642,7 +648,8 @@
     } catch (e) { if (!e.handled) { app.innerHTML = nav('home') + '<div class="card"><b>Could not load the overview.</b><p>' + esc(fmtErr(e)) + '</p></div>'; bindNav(); } return; }
     var user = S.session && S.session.user || {}, meta = user.user_metadata || {};
     var displayName = (meta.full_name || meta.name || S.profileName || (user.email || '').split('@')[0] || 'there').trim();
-    var ctx = { DB: DB, api: api, go: go, userId: user.id, meta: meta, displayName: displayName, position: meta.position || '', chapter: meta.chapter || '', isAdmin: isAdmin(), today: today(), addDays: addDays, fmtDate: fmtDate, fmtTime: fmtTime,
+    var xd = isExec() ? await window.ASA_EX.loadDashboard() : null;
+    var ctx = { DB: DB, api: api, go: go, userId: user.id, meta: meta, displayName: displayName, position: S.exec ? S.exec.position : (meta.position || ''), chapter: S.exec ? (S.exec.chapter || '') : (meta.chapter || ''), isExec: isExec() && !!xd && xd.ready, xd: xd, isAdmin: isAdmin(), today: today(), addDays: addDays, fmtDate: fmtDate, fmtTime: fmtTime,
       todayLong: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), rows: S.rows, counts: counts(), ev: ev, an: an, ss: ss, pf: pf, gi: gi, al: al };
     try { await W.load(ctx); } catch (e) { if (e && e.handled) return; }
     app.innerHTML = nav('home') + W.html(ctx); bindNav(); W.mount(app.querySelector('.ws'), ctx);
@@ -976,6 +983,7 @@
   if (!DB || !DB.configured()) { app.innerHTML = '<div class="card"><h2>Not connected</h2><p>The Supabase connection details in config.js are missing or invalid.</p></div>'; return; }
   var h = location.hash || '';
   if (/type=recovery/.test(h) && /access_token=/.test(h)) { var m = h.match(/access_token=([^&]+)/); renderNewPassword(decodeURIComponent(m[1])); return; }
+  window.ASA_ADMIN = { S: S, get app() { return app; }, api: api, DB: DB, esc: esc, say: say, fmtDate: fmtDate, fmtTime: fmtTime, today: today, addDays: addDays, nav: nav, bindNav: bindNav, go: go, fmtErr: fmtErr, isAdmin: isAdmin };
   loadSession();
   if (S.session) start(); else renderLogin();
 })();

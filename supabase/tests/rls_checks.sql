@@ -645,6 +645,179 @@ select zz_rls_test.denied('012 saving preferences cannot be used to gain a role'
   $q$insert into public.staff_roles (user_id, role) values ('00000000-0000-4000-8000-0000000000a4','admin')$q$, 'permission denied');
 reset role;
 
+
+-- ---------------------------------------------------------------------------
+-- MIGRATION 013: executive workspace (executive only)
+-- ---------------------------------------------------------------------------
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.denied('013 editor cannot assign positions',
+  $q$select public.assign_executive('zz-editor2@example.invalid','President',null)$q$, 'Only administrators');
+select zz_rls_test.denied('013 user cannot insert into executive_members directly',
+  $q$insert into public.executive_members (user_id, position) values ('00000000-0000-4000-8000-0000000000a2','President')$q$, 'permission denied');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select zz_rls_test.denied('013 unknown email refused',
+  $q$select public.assign_executive('nobody@example.invalid','President',null)$q$, 'No account');
+select zz_rls_test.denied('013 representative needs a chapter',
+  $q$select public.assign_executive('zz-editor1@example.invalid','University Representative',null)$q$, 'check constraint');
+select zz_rls_test.denied('013 invalid position refused',
+  $q$select public.assign_executive('zz-editor1@example.invalid','King',null)$q$, 'check constraint');
+select zz_rls_test.ok('013 admin assigns a representative', $q$select public.assign_executive('zz-editor1@example.invalid','University Representative','ASA TUK')$q$);
+select zz_rls_test.ok('013 admin assigns a treasurer', $q$select public.assign_executive('zz-editor2@example.invalid','Treasurer',null)$q$);
+select zz_rls_test.val('013 admin sees the directory with emails', $q$select count(*)::text from public.executive_directory() where email is not null$q$, '2');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.val('013 member reads only own executive row', $q$select count(*)::text from public.executive_members$q$, '1');
+select zz_rls_test.denied('013 member cannot promote self',
+  $q$update public.executive_members set position='President' where user_id='00000000-0000-4000-8000-0000000000a2'$q$, 'permission denied');
+select zz_rls_test.val('013 directory hides emails from members', $q$select count(*)::text from public.executive_directory() where email is not null$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a4"}', true);
+select zz_rls_test.val('013 non-executive sees no executive rows', $q$select count(*)::text from public.executive_members$q$, '0');
+select zz_rls_test.denied('013 non-executive cannot read the directory', $q$select * from public.executive_directory()$q$, 'Executives only');
+select zz_rls_test.denied('013 non-executive cannot create a meeting',
+  $q$insert into public.meetings (title, meeting_date) values ('zz sneaky meeting', current_date)$q$, 'row-level security');
+select zz_rls_test.val('013 non-executive reads no meetings', $q$select count(*)::text from public.meetings$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.ok('013 executive creates a meeting',
+  $q$insert into public.meetings (title, category, meeting_date, start_time, online_url, agenda) values ('zz Exec meeting','Executive', current_date+3, '15:00', 'https://meet.example/x', '1. Welcome')$q$);
+select zz_rls_test.denied('013 cannot forge the meeting author',
+  $q$insert into public.meetings (title, meeting_date, created_by) values ('zz forged meeting', current_date, '00000000-0000-4000-8000-0000000000a3')$q$, 'row-level security');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a3"}', true);
+select zz_rls_test.val('013 another executive sees the meeting', $q$select count(*)::text from public.meetings where title='zz Exec meeting'$q$, '1');
+select zz_rls_test.val('013 another executive cannot edit it',
+  $q$with u as (update public.meetings set title='zz hijacked' where title='zz Exec meeting' returning 1) select count(*)::text from u$q$, '0');
+select zz_rls_test.val('013 another executive cannot delete it',
+  $q$with u as (delete from public.meetings where title='zz Exec meeting' returning 1) select count(*)::text from u$q$, '0');
+select zz_rls_test.ok('013 executive sets own attendance',
+  $q$insert into public.meeting_attendance (meeting_id, status) select id, 'attending' from public.meetings where title='zz Exec meeting'$q$);
+select zz_rls_test.denied('013 cannot set attendance for someone else',
+  $q$insert into public.meeting_attendance (meeting_id, user_id, status) select id, '00000000-0000-4000-8000-0000000000a2', 'declined' from public.meetings where title='zz Exec meeting'$q$, 'row-level security');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.val('013 owner sees team attendance', $q$select count(*)::text from public.meeting_attendance where status='attending'$q$, '1');
+select zz_rls_test.val('013 owner edits own meeting',
+  $q$with u as (update public.meetings set agenda='1. Welcome 2. Budget' where title='zz Exec meeting' returning 1) select count(*)::text from u$q$, '1');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a3"}', true);
+select zz_rls_test.ok('013 executive creates own task', $q$insert into public.tasks (title, due_date) values ('zz own task', current_date+5)$q$);
+select zz_rls_test.ok('013 executive assigns a task to another executive',
+  $q$insert into public.tasks (title, assignee) values ('zz assigned task','00000000-0000-4000-8000-0000000000a2')$q$);
+select zz_rls_test.denied('013 cannot assign a task to a non-executive',
+  $q$insert into public.tasks (title, assignee) values ('zz bad assignee','00000000-0000-4000-8000-0000000000a4')$q$, 'row-level security');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.val('013 assignee sees only their tasks', $q$select count(*)::text from public.tasks$q$, '1');
+select zz_rls_test.val('013 assignee marks it done and completion time is set',
+  $q$with u as (update public.tasks set status='done' where title='zz assigned task' returning completed_at) select (count(*) filter (where completed_at is not null))::text from u$q$, '1');
+select zz_rls_test.denied('013 cannot hand a task to a non-executive',
+  $q$update public.tasks set assignee='00000000-0000-4000-8000-0000000000a4' where title='zz assigned task'$q$, 'row-level security');
+select zz_rls_test.val('013 assignee cannot delete a task they did not create',
+  $q$with u as (delete from public.tasks where title='zz assigned task' returning 1) select count(*)::text from u$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a4"}', true);
+select zz_rls_test.val('013 non-executive sees no tasks', $q$select count(*)::text from public.tasks$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select zz_rls_test.val('013 admin sees all tasks', $q$select count(*)::text from public.tasks$q$, '2');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.ok('013 executive records a document in own folder',
+  $q$insert into public.documents (title, category, file_path, file_name, file_type, file_size) values ('zz Minutes','Minutes','00000000-0000-4000-8000-0000000000a2/11111111-1111-4111-8111-111111111111.pdf'::text, 'minutes.pdf','application/pdf', 1000)$q$);
+select zz_rls_test.denied('013 file must live in the uploader own folder',
+  $q$insert into public.documents (title, file_path, file_name, file_type, file_size) values ('zz stolen','00000000-0000-4000-8000-0000000000a3/11111111-1111-4111-8111-111111111112.pdf','x.pdf','application/pdf', 1000)$q$, 'check constraint');
+select zz_rls_test.denied('013 zip files refused',
+  $q$insert into public.documents (title, file_path, file_name, file_type, file_size) values ('zz zip','00000000-0000-4000-8000-0000000000a2/11111111-1111-4111-8111-111111111113.zip','x.zip','application/zip', 1000)$q$, 'check constraint');
+select zz_rls_test.denied('013 over 25 MB refused',
+  $q$insert into public.documents (title, file_path, file_name, file_type, file_size) values ('zz big','00000000-0000-4000-8000-0000000000a2/11111111-1111-4111-8111-111111111114.pdf','x.pdf','application/pdf', 26214401)$q$, 'check constraint');
+select zz_rls_test.ok('013 executive uploads to storage (own folder)',
+  $q$insert into storage.objects (bucket_id, name) values ('executive-documents','00000000-0000-4000-8000-0000000000a2/11111111-1111-4111-8111-111111111111.pdf')$q$);
+select zz_rls_test.denied('013 cannot upload into another person folder',
+  $q$insert into storage.objects (bucket_id, name) values ('executive-documents','00000000-0000-4000-8000-0000000000a3/22222222-2222-4222-8222-222222222222.pdf')$q$, 'row-level security');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a3"}', true);
+select zz_rls_test.val('013 other executive reads documents and files',
+  $q$select ((select count(*) from public.documents where title='zz Minutes') + (select count(*) from storage.objects where bucket_id='executive-documents'))::text$q$, '2');
+select zz_rls_test.val('013 other executive cannot delete the document',
+  $q$with u as (delete from public.documents where title='zz Minutes' returning 1) select count(*)::text from u$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a4"}', true);
+select zz_rls_test.val('013 non-executive sees no documents or files',
+  $q$select ((select count(*) from public.documents) + (select count(*) from storage.objects where bucket_id='executive-documents'))::text$q$, '0');
+select zz_rls_test.denied('013 non-executive cannot upload',
+  $q$insert into storage.objects (bucket_id, name) values ('executive-documents','00000000-0000-4000-8000-0000000000a4/33333333-3333-4333-8333-333333333333.pdf')$q$, 'row-level security');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.ok('013 representative files a report for their chapter',
+  $q$insert into public.chapter_reports (chapter, report_month, events_held, members_engaged, summary) values ('ASA TUK','2026-11-01', 3, 40, 'Three events held on campus this month.')$q$);
+select zz_rls_test.denied('013 representative cannot report for another chapter',
+  $q$insert into public.chapter_reports (chapter, report_month, summary) values ('ASA KU','2026-11-01','Not my chapter at all.')$q$, 'row-level security');
+select zz_rls_test.denied('013 duplicate month refused',
+  $q$insert into public.chapter_reports (chapter, report_month, summary) values ('ASA TUK','2026-11-01','Second report same month.')$q$, 'duplicate key');
+select zz_rls_test.denied('013 month must be the first day',
+  $q$insert into public.chapter_reports (chapter, report_month, summary) values ('ASA TUK','2026-12-15','Mid month date not allowed.')$q$, 'check constraint');
+select zz_rls_test.ok('013 representative edits own report',
+  $q$update public.chapter_reports set status='submitted' where chapter='ASA TUK'$q$);
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a3"}', true);
+select zz_rls_test.val('013 other executives read reports', $q$select count(*)::text from public.chapter_reports$q$, '1');
+select zz_rls_test.denied('013 treasurer cannot file chapter reports',
+  $q$insert into public.chapter_reports (chapter, report_month, summary) values ('ASA TUK','2026-10-01','Treasurer should not file this.')$q$, 'row-level security');
+select zz_rls_test.val('013 treasurer cannot edit a chapter report',
+  $q$with u as (update public.chapter_reports set summary='changed by someone else here' returning 1) select count(*)::text from u$q$, '0');
+select zz_rls_test.val('013 only admins delete reports',
+  $q$with u as (delete from public.chapter_reports returning 1) select count(*)::text from u$q$, '0');
+select zz_rls_test.denied('013 only admins create initiatives',
+  $q$insert into public.initiatives (title, kind, description) values ('zz init','National initiative','A national design week for students.')$q$, 'row-level security');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select zz_rls_test.ok('013 admin creates an initiative',
+  $q$insert into public.initiatives (title, kind, description, chapters) values ('zz Joint studio','Inter-university collaboration','A joint studio between two chapters.', array['ASA TUK','ASA KU'])$q$);
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a3"}', true);
+select zz_rls_test.val('013 executives read initiatives', $q$select count(*)::text from public.initiatives$q$, '1');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a4"}', true);
+select zz_rls_test.val('013 non-executive reads no reports or initiatives', $q$select ((select count(*) from public.chapter_reports)+(select count(*) from public.initiatives))::text$q$, '0');
+select zz_rls_test.denied('013 non-executive cannot assign themselves a position',
+  $q$select public.assign_executive('zz-outsider@example.invalid','President',null)$q$, 'Only administrators');
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select zz_rls_test.denied('013 visitors have no access to meetings', $q$select count(*) from public.meetings$q$, 'permission denied');
+select zz_rls_test.denied('013 visitors have no access to tasks', $q$select count(*) from public.tasks$q$, 'permission denied');
+select zz_rls_test.denied('013 visitors have no access to documents', $q$select count(*) from public.documents$q$, 'permission denied');
+select zz_rls_test.denied('013 visitors cannot call assign_executive', $q$select public.assign_executive('a@b.co','President',null)$q$, 'permission denied');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select zz_rls_test.val('013 admin removes a position', $q$select public.remove_executive('00000000-0000-4000-8000-0000000000a3')::text$q$, 'true');
+select zz_rls_test.val('013 removed member loses access immediately',
+  $q$select (select count(*) from public.executive_members)::text$q$, '1');
+reset role;
+
 -- ---------------------------------------------------------------------------
 -- REPORT. The error below is intentional: raising it makes the database undo the whole script.
 -- ---------------------------------------------------------------------------

@@ -22,6 +22,7 @@
   W.CHAPTERS = { 'ASA TUK': 'logo-tuk.png', 'ASA KU': 'logo-ku.png', 'ASA JKUAT': 'logo-jkuat.png', 'ASA UoN': 'logo-uon.png', 'ASA TUM': 'logo-tum.png' };
   var ACTION = {
     new: ['Add an opportunity', 'new'], events: ['Events', 'events'], list: ['Opportunities', 'list'], profile: ['Edit profile', 'profile'],
+    meetings: ['Meetings', 'meetings', 'x'], tasks: ['Tasks', 'tasks', 'x'], docs: ['Documents', 'docs', 'x'], reports: ['Chapter reports', 'reports', 'x'],
     news: ['Announcements', 'news', true], subs: ['Student submissions', 'subs', true], people: ['Sign-ups', 'people', true], customize: ['Customize dashboard', 'customize']
   };
   var SIZES = ['s', 'm', 'l'], SIZE_LABEL = { s: 'Small', m: 'Medium', l: 'Wide' };
@@ -40,7 +41,8 @@
 
   /* ------------------------------------------------------------------ state */
   var ST = { prefs: null, ctx: null, edit: false, expanded: {}, calMonth: null, calDay: null, saveTimer: null, persist: 'db', exists: false, root: null };
-  function defaultLayout(pos) { return { order: (POSITIONS[pos] || POSITIONS.Member).order.slice(), hidden: [], sizes: {}, pinned: [], collapsed: false }; }
+  var EXEC_FIRST = { 'President': ['meetings', 'tasks', 'initiatives'], 'Vice President': ['tasks', 'meetings', 'initiatives'], 'Secretary General': ['meetings', 'documents', 'tasks'], 'Deputy Secretary General': ['meetings', 'documents', 'tasks'], 'Treasurer': ['documents', 'tasks', 'meetings'], 'PR Officer': ['initiatives', 'meetings', 'tasks'], 'Social Media Strategist': ['tasks', 'initiatives', 'meetings'], 'Events Organizer': ['meetings', 'tasks', 'documents'], 'University Representative': ['reports', 'meetings', 'tasks'] };
+  function defaultLayout(pos, exec) { var base = (POSITIONS[pos] || POSITIONS.Member).order.slice(), ord = base; if (exec) { var f = EXEC_FIRST[pos] || ['meetings', 'tasks', 'documents'], rest = base.filter(function (x) { return f.indexOf(x) < 0; }), at = rest.indexOf('stats') >= 0 ? rest.indexOf('stats') + 1 : 0; ord = rest.slice(0, at).concat(f, rest.slice(at)); } return { order: ord, hidden: [], sizes: {}, pinned: [], collapsed: false }; }
   function layout() { return ST.prefs.layout; }
 
   /* ------------------------------------------------------------------ widgets */
@@ -141,6 +143,28 @@
       return sectionHead('Analytics') + '<div class="mini"><span><b data-count="' + c.gi.filter(rec).length + '">0</b>new sign-ups (30 days)</span><span><b data-count="' + c.rows.filter(rec).length + '">0</b>new opportunities</span></div>' +
         (by.length ? by.map(function (x) { return '<div class="brow"><span>' + E(x[0]) + '</span><span class="btrack"><span class="bfill" style="width:' + Math.max(4, Math.round(x[1] / max * 100)) + '%"></span></span><b>' + x[1] + '</b></div>'; }).join('') : '<div class="empty"><b>No published opportunities yet</b></div>');
     } },
+    meetings: { t: 'Upcoming meetings', exec: true, size: 'l', render: function (c, x) {
+      var l = (c.xd.meetings || []).filter(function (m) { return m.status === 'scheduled' && m.meeting_date >= c.today; }).slice(0, x ? 6 : 3);
+      return sectionHead('Upcoming meetings', '<button type="button" class="lnk" data-v="meetings">All meetings</button>') + (l.length ? '<div class="cards">' + l.map(function (m) { var n = daysUntil(m.meeting_date, c.today), mine = (c.xd.attendance || []).filter(function (a) { return a.meeting_id === m.id && a.user_id === c.userId; })[0];
+        return '<article class="evc"><div class="evb"><span class="kick">' + E(m.category) + ' · ' + E(countdown(n)) + '</span><h4>' + E(m.title) + '</h4><p class="muted">' + E(c.fmtDate(m.meeting_date)) + (m.start_time ? ' · ' + E(c.fmtTime(m.start_time)) : '') + (m.venue ? ' · ' + E(m.venue) : '') + '</p><p class="muted">' + (m.agenda ? 'Agenda ready' : 'No agenda yet') + ' · ' + (m.online_url ? 'Online' : 'In person') + ' · You: ' + E(mine ? mine.status : 'no reply') + '</p><div class="acts"><button type="button" class="lnk" data-v="meetings">View agenda</button>' + (m.online_url ? '<a class="lnk" href="' + E(m.online_url) + '" target="_blank" rel="noopener noreferrer">Join</a>' : '') + '</div></div></article>'; }).join('') + '</div>' : '<div class="empty"><b>No upcoming meetings</b><p>Scheduled meetings appear here with a countdown.</p><button type="button" class="btn s" data-v="meetings">Schedule a meeting</button></div>');
+    } },
+    tasks: { t: 'My tasks', exec: true, size: 'm', render: function (c, x) {
+      var mine = (c.xd.tasks || []).filter(function (t) { return t.assignee === c.userId; }), open = mine.filter(function (t) { return t.status !== 'done'; }).sort(function (a, b) { return (a.due_date || '9') < (b.due_date || '9') ? -1 : 1; }), done = mine.length - open.length;
+      return sectionHead('My tasks', '<button type="button" class="lnk" data-v="tasks">Open tasks</button>') + '<div class="rings">' + ring(mine.length ? done / mine.length * 100 : 0, 'Completed', done + ' of ' + mine.length) + '</div>' + (open.length ? '<ul class="lst">' + open.slice(0, x ? 10 : 4).map(function (t) { var n = t.due_date ? daysUntil(t.due_date, c.today) : null; return '<li><span><b>' + E(t.title) + '</b><small>' + E(t.status === 'doing' ? 'In progress' : 'To do') + '</small></span>' + (n != null ? '<span class="chip ' + (n < 0 ? 'hot' : '') + '">' + (n < 0 ? 'Overdue' : E(countdown(n))) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '<div class="empty"><b>' + (mine.length ? 'All done' : 'No tasks yet') + '</b><button type="button" class="btn s" data-v="tasks">Add a task</button></div>');
+    } },
+    documents: { t: 'Recent documents', exec: true, size: 'm', render: function (c, x) {
+      var l = (c.xd.docs || []).slice(0, x ? 8 : 4), T = { 'application/pdf': 'PDF', 'image/jpeg': 'IMG', 'image/png': 'IMG', 'image/webp': 'IMG' };
+      return sectionHead('Recent documents', '<button type="button" class="lnk" data-v="docs">Library</button>') + (l.length ? '<ul class="lst">' + l.map(function (d) { return '<li><span><b>' + E(d.title) + '</b><small>' + E(d.category) + ' · ' + E(String(d.created_at).slice(0, 10)) + '</small></span><span class="chip">' + E(T[d.file_type] || (d.file_type.indexOf('word') >= 0 ? 'DOCX' : d.file_type.indexOf('sheet') >= 0 ? 'XLSX' : 'PPTX')) + '</span></li>'; }).join('') + '</ul>' : '<div class="empty"><b>No documents yet</b><button type="button" class="btn s" data-v="docs">Upload a document</button></div>');
+    } },
+    reports: { t: 'Chapter reporting', exec: true, size: 'm', render: function (c, x) {
+      var mo = c.today.slice(0, 7) + '-01', reps = c.xd.reports || [], ch = c.chapter, list = ch ? [ch] : Object.keys(W.CHAPTERS);
+      return sectionHead('Chapter reporting', '<button type="button" class="lnk" data-v="reports">Open reports</button>') + '<ul class="lst">' + list.map(function (k) { var cur = reps.filter(function (r) { return r.chapter === k && r.report_month === mo; })[0], tot = reps.filter(function (r) { return r.chapter === k && r.status === 'submitted'; }).slice(0, 6).reduce(function (s, r) { return s + r.events_held; }, 0);
+        return '<li><span><b>' + E(k) + '</b><small>' + tot + ' events in the last 6 reports</small></span><span class="chip ' + (cur && cur.status === 'submitted' ? '' : 'hot') + '">' + (cur ? (cur.status === 'submitted' ? 'Submitted' : 'Draft') : 'Not started') + '</span></li>'; }).join('') + '</ul>';
+    } },
+    initiatives: { t: 'Collaborations and national initiatives', exec: true, size: 'm', render: function (c, x) {
+      var l = (c.xd.initiatives || []).slice(0, x ? 6 : 3);
+      return sectionHead('Initiatives', '<button type="button" class="lnk" data-v="reports">All initiatives</button>') + (l.length ? l.map(function (i) { return '<article class="anc"><span class="kick">' + E(i.kind) + ' · ' + E(i.status) + '</span><h4>' + E(i.title) + '</h4><p class="muted">' + E(String(i.description).slice(0, x ? 240 : 110)) + '</p><small>' + (i.chapters || []).map(E).join(', ') + '</small></article>'; }).join('') : '<div class="empty"><b>No initiatives yet</b><p>Collaboration and national initiative cards appear here.</p></div>');
+    } },
     notes: { t: 'Personal notes', size: 'm', render: function (c) {
       return sectionHead('Personal notes', '<small class="muted" id="notesState">Private to you</small>') + '<label class="sr" for="wsNotes">Personal notes</label><textarea id="wsNotes" maxlength="3000" rows="6" placeholder="Jot down reminders, follow-ups, ideas…">' + E(ST.prefs.notes || '') + '</textarea>';
     } },
@@ -163,11 +187,11 @@
     } }
   };
   function actionsFor(c, n) {
-    var pos = c.position || 'Member', keys = (POSITIONS[pos] || POSITIONS.Member).actions.concat(['subs', 'customize', 'people']), out = [], seen = {};
-    keys.forEach(function (k) { var a = ACTION[k]; if (!a || seen[k] || (a[2] && !c.isAdmin)) return; seen[k] = 1; out.push(a); });
+    var pos = c.position || 'Member', keys = (c.isExec ? ['meetings', 'tasks'] : []).concat((POSITIONS[pos] || POSITIONS.Member).actions, ['docs', 'reports', 'subs', 'customize', 'people']), out = [], seen = {};
+    keys.forEach(function (k) { var a = ACTION[k]; if (!a || seen[k] || (a[2] === true && !c.isAdmin) || (a[2] === 'x' && !c.isExec)) return; seen[k] = 1; out.push(a); });
     return out.slice(0, n);
   }
-  function allowed(id, c) { var w = WIDGETS[id]; return w && (!w.admin || c.isAdmin) && (id !== 'chapter' || c.position === 'University Representative'); }
+  function allowed(id, c) { var w = WIDGETS[id]; return w && (!w.admin || c.isAdmin) && (!w.exec || c.isExec) && (id !== 'chapter' || c.position === 'University Representative'); }
   function sizeOf(id) { return layout().sizes[id] || WIDGETS[id].size; }
 
   /* ------------------------------------------------------------------ rendering */
@@ -234,6 +258,10 @@
     var out = attentionItems(c).map(function (a) { return { t: a[0], v: a[1], tone: 'hot' }; });
     deadlineList(c).filter(function (r) { return daysUntil(r.deadline, c.today) <= 7; }).slice(0, 5).forEach(function (r) { out.push({ t: r.title + ' closes ' + countdown(daysUntil(r.deadline, c.today)).toLowerCase(), v: 'list' }); });
     upcomingEvents(c).filter(function (e) { return daysUntil(e.event_date, c.today) <= 7; }).slice(0, 5).forEach(function (e) { out.push({ t: e.title + ' · ' + countdown(daysUntil(e.event_date, c.today)).toLowerCase(), v: 'events' }); });
+    if (c.isExec && c.xd) {
+      (c.xd.meetings || []).filter(function (m) { return m.status === 'scheduled' && m.meeting_date >= c.today && daysUntil(m.meeting_date, c.today) <= 7; }).slice(0, 4).forEach(function (m) { out.push({ t: 'Meeting: ' + m.title + ' · ' + countdown(daysUntil(m.meeting_date, c.today)).toLowerCase(), v: 'meetings' }); });
+      (c.xd.tasks || []).filter(function (t) { return t.assignee === c.userId && t.status !== 'done' && t.due_date && daysUntil(t.due_date, c.today) <= 3; }).slice(0, 4).forEach(function (t) { out.push({ t: 'Task due ' + countdown(daysUntil(t.due_date, c.today)).toLowerCase() + ': ' + t.title, v: 'tasks', tone: 'hot' }); });
+    }
     return out;
   }
   function renderGrid() { var g = document.getElementById('wsGrid'); if (!g) return; var o = orderedIds(ST.ctx); g.innerHTML = o.vis.map(function (id) { return widgetHtml(id, ST.ctx); }).join(''); bindGrid(); animate(g); var eb = ST.root.querySelector('.editbar'); if (eb) { eb.outerHTML = editBar(o) || '<span></span>'; bindEdit(); } }
@@ -274,7 +302,7 @@
     g.querySelectorAll('[data-edit]').forEach(function (b) { b.onclick = function () { ST.ctx.go('edit', b.dataset.edit); }; });
   }
   function bindEdit() {
-    var r = document.getElementById('wsReset'); if (r) r.onclick = function () { if (!confirm('Reset your dashboard layout to the default for your position?')) return; ST.prefs.layout = defaultLayout(ST.ctx.position); ST.expanded = {}; renderGrid(); save('Layout reset to default'); };
+    var r = document.getElementById('wsReset'); if (r) r.onclick = function () { if (!confirm('Reset your dashboard layout to the default for your position?')) return; ST.prefs.layout = defaultLayout(ST.ctx.position, ST.ctx.isExec); ST.expanded = {}; renderGrid(); save('Layout reset to default'); };
     ST.root.querySelectorAll('[data-show]').forEach(function (b) { b.onclick = function () { var L = layout(), i = L.hidden.indexOf(b.dataset.show); if (i >= 0) L.hidden.splice(i, 1); renderGrid(); save('Layout saved'); }; });
   }
   function applyMode() { document.body.setAttribute('data-mode', ST.prefs.mode === 'dark' ? 'dark' : 'light'); }
@@ -307,13 +335,13 @@
 
   /* Load this person's saved preferences (database first, this browser as the fallback). */
   W.load = async function (c) {
-    var pos = c.position || 'Member', base = { mode: 'light', layout: defaultLayout(pos), notes: '' }, row = null;
+    var pos = c.position || 'Member', base = { mode: 'light', layout: defaultLayout(pos, c.isExec), notes: '' }, row = null;
     ST.persist = 'db'; ST.exists = false;
     try { var r = await c.api(function (t) { return c.DB.select('workspace_preferences', 'select=mode,layout,notes&user_id=eq.' + encodeURIComponent(c.userId), t); }); row = r && r[0]; ST.exists = !!row; }
     catch (e) { if (e && (e.status === 404 || e.status === 400)) ST.persist = 'local'; else if (e && e.handled) throw e; }
     if (!row && ST.persist === 'local') { try { row = JSON.parse(localStorage.getItem('asa_ws_' + c.userId) || 'null'); } catch (e) { row = null; } }
     var L = row && row.layout && typeof row.layout === 'object' ? row.layout : {};
-    var d = defaultLayout(pos);
+    var d = defaultLayout(pos, c.isExec);
     ST.prefs = { mode: row && row.mode === 'dark' ? 'dark' : 'light', notes: row && row.notes || '', layout: { order: Array.isArray(L.order) && L.order.length ? L.order.filter(function (x) { return typeof x === 'string'; }) : d.order, hidden: Array.isArray(L.hidden) ? L.hidden : [], sizes: L.sizes && typeof L.sizes === 'object' ? L.sizes : {}, pinned: Array.isArray(L.pinned) ? L.pinned : [], collapsed: !!L.collapsed } };
     Object.keys(ST.prefs.layout.sizes).forEach(function (k) { if (SIZES.indexOf(ST.prefs.layout.sizes[k]) < 0) delete ST.prefs.layout.sizes[k]; });
     applyMode(); try { localStorage.setItem('asa_ws_mode', ST.prefs.mode); } catch (e) { }
