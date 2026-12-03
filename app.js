@@ -9,14 +9,14 @@
      active  false hides the website link without deleting the entry
    Order here is the order shown in the finder. Do not guess URLs: only add verified ones. */
 const ASSOC_DIRECTORY=[
- {slug:'asa-tuk',uni:'Technical University of Kenya',name:'ASA TUK',web:'https://asatuk.netlify.app/',logo:'images/logo-tuk.png',active:true},
+ {slug:'asa-tuk',uni:'Technical University of Kenya',name:'ASA TUK',web:'https://asatukstudents.vercel.app/',logo:'images/logo-tuk.png',active:true},
  {slug:'asa-ku',uni:'Kenyatta University',name:'ASA KU',web:'',logo:'images/logo-ku.png',active:true},
  {slug:'asa-jkuat',uni:'Jomo Kenyatta University of Agriculture and Technology',name:'ASA JKUAT',web:'',logo:'images/logo-jkuat.png',active:true},
  {slug:'asa-uon',uni:'University of Nairobi',name:'ASA UoN',web:'',logo:'images/logo-uon.png',active:true},
  {slug:'asa-tum',uni:'Technical University of Mombasa',name:'ASA TUM',web:'',logo:'images/logo-tum.png',active:true}
 ];
 const ASSOCIATIONS=[
- {slug:'asa-tuk',short:'ASA TUK',uni:'Technical University of Kenya',city:'Nairobi town',ll:[36.82,-1.29],off:[-62,-30],pres:'Bonface Oino',contact:'Alex Muthui',phone:'+254 754 224786',links:{Join:'https://asatuk.netlify.app/join',News:'https://asatuk.netlify.app/news',FAQ:'https://asatuk.netlify.app/faq'},social:{Instagram:'https://www.instagram.com/asa_tuk/',TikTok:'https://www.tiktok.com/@asa_tuk',X:'https://x.com/asa_tuk'}},
+ {slug:'asa-tuk',short:'ASA TUK',uni:'Technical University of Kenya',city:'Nairobi town',ll:[36.82,-1.29],off:[-62,-30],pres:'Bonface Oino',contact:'Alex Muthui',phone:'+254 754 224786',links:{Join:'https://asatukstudents.vercel.app/join',News:'https://asatukstudents.vercel.app/news',FAQ:'https://asatukstudents.vercel.app/faq'},social:{Instagram:'https://www.instagram.com/asa_tuk/',TikTok:'https://www.tiktok.com/@asa_tuk',X:'https://x.com/asa_tuk'}},
  {slug:'asa-uon',short:'ASA UoN',uni:'University of Nairobi',city:'Nairobi',ll:[36.82,-1.29],off:[-70,28],pres:'Mary Thenge',email:'asauonofficial@gmail.com',ig:'@asa_uon'},
  {slug:'asa-ku',short:'ASA KU',uni:'Kenyatta University',city:'Nairobi town',ll:[36.82,-1.29],off:[-10,68],pres:'Hussein Sudi'},
  {slug:'asa-jkuat',short:'ASA JKUAT',uni:'Jomo Kenyatta University of Agriculture and Technology',city:'Kiambu',ll:[36.82,-1.29],off:[62,30],pres:'Joy Kingori',social:{Instagram:'https://www.instagram.com/asajkuat_/',TikTok:'https://www.tiktok.com/@asajkuat_'}},
