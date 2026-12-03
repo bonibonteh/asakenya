@@ -104,7 +104,7 @@
   /* ---------------- routing between views ---------------- */
   function nav(active) {
     var b = [['home', 'Overview'], ['list', 'Opportunities'], ['new', 'Add opportunity'], ['profile', 'My profile'], ['customize', 'Customize dashboard']];
-    if (isExec()) b.push(['meetings', 'Meetings'], ['tasks', 'Tasks'], ['docs', 'Documents'], ['reports', 'Chapter reports']);
+    if (isExec()) b.push(['meetings', 'Meetings'], ['tasks', 'Tasks'], ['docs', 'Documents'], ['reports', 'Chapter reports']); else b.push(['meetings', 'Meetings']);
     if (isAdmin()) b.push(['exec', 'Executive team']);
     if (isAdmin()) b.push(['access', 'Access requests']);
     if (isAdmin()) b.push(['subs', 'Student submissions']); b.push(['events', 'Events']); if (isAdmin()) b.push(['news', 'Announcements'], ['people', 'Sign-ups and portfolios'], ['staff', 'Staff and roles']);
@@ -120,7 +120,7 @@
     if (v === 'staff') return viewStaff();
     if (v === 'access') { if (!isAdmin()) { say('Only administrators can review access requests.', true); return viewHome(); } return viewAccessRequests(); }
     if (v === 'subs') return viewSubs();
-    if (['meetings', 'tasks', 'docs', 'reports', 'exec'].indexOf(v) >= 0) { if (v !== 'exec' && !isExec()) { say('The executive workspace is for executive members.', true); return viewHome(); } return window.ASA_EX.view(v); }
+    if (['meetings', 'tasks', 'docs', 'reports', 'exec'].indexOf(v) >= 0) { if (v !== 'exec' && v !== 'meetings' && !isExec()) { say('The executive workspace is for executive members.', true); return viewHome(); } return window.ASA_EX.view(v); }
   }
   function route() { setPath('/admin'); if (S.preferences && S.preferences.startPage === 'list') viewList(); else viewHome(); }
   function setPath(p) { try { if (/^\/admin(\/|$)/.test(location.pathname) && location.pathname.replace(/\/$/, '') !== p) history.replaceState(null, '', p); } catch (e) { } }
@@ -648,7 +648,7 @@
     } catch (e) { if (!e.handled) { app.innerHTML = nav('home') + '<div class="card"><b>Could not load the overview.</b><p>' + esc(fmtErr(e)) + '</p></div>'; bindNav(); } return; }
     var user = S.session && S.session.user || {}, meta = user.user_metadata || {};
     var displayName = (meta.full_name || meta.name || S.profileName || (user.email || '').split('@')[0] || 'there').trim();
-    var xd = isExec() ? await window.ASA_EX.loadDashboard() : null;
+    var xd = isExec() ? await window.ASA_EX.loadDashboard() : { meetings: await window.ASA_EX.loadShared(), tasks: [], docs: [], reports: [], initiatives: [], attendance: [], ready: true };
     var ctx = { DB: DB, api: api, go: go, userId: user.id, meta: meta, displayName: displayName, position: S.exec ? S.exec.position : (meta.position || ''), chapter: S.exec ? (S.exec.chapter || '') : (meta.chapter || ''), isExec: isExec() && !!xd && xd.ready, xd: xd, isAdmin: isAdmin(), today: today(), addDays: addDays, fmtDate: fmtDate, fmtTime: fmtTime,
       todayLong: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), rows: S.rows, counts: counts(), ev: ev, an: an, ss: ss, pf: pf, gi: gi, al: al };
     try { await W.load(ctx); } catch (e) { if (e && e.handled) return; }

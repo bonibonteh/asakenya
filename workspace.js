@@ -22,7 +22,7 @@
   W.CHAPTERS = { 'ASA TUK': 'logo-tuk.png', 'ASA KU': 'logo-ku.png', 'ASA JKUAT': 'logo-jkuat.png', 'ASA UoN': 'logo-uon.png', 'ASA TUM': 'logo-tum.png' };
   var ACTION = {
     new: ['Add an opportunity', 'new'], events: ['Events', 'events'], list: ['Opportunities', 'list'], profile: ['Edit profile', 'profile'],
-    meetings: ['Meetings', 'meetings', 'x'], tasks: ['Tasks', 'tasks', 'x'], docs: ['Documents', 'docs', 'x'], reports: ['Chapter reports', 'reports', 'x'],
+    meetings: ['Meetings', 'meetings'], tasks: ['Tasks', 'tasks', 'x'], docs: ['Documents', 'docs', 'x'], reports: ['Chapter reports', 'reports', 'x'],
     news: ['Announcements', 'news', true], subs: ['Student submissions', 'subs', true], people: ['Sign-ups', 'people', true], customize: ['Customize dashboard', 'customize']
   };
   var SIZES = ['s', 'm', 'l'], SIZE_LABEL = { s: 'Small', m: 'Medium', l: 'Wide' };
@@ -42,7 +42,7 @@
   /* ------------------------------------------------------------------ state */
   var ST = { prefs: null, ctx: null, edit: false, expanded: {}, calMonth: null, calDay: null, saveTimer: null, persist: 'db', exists: false, root: null };
   var EXEC_FIRST = { 'President': ['meetings', 'tasks', 'initiatives'], 'Vice President': ['tasks', 'meetings', 'initiatives'], 'Secretary General': ['meetings', 'documents', 'tasks'], 'Deputy Secretary General': ['meetings', 'documents', 'tasks'], 'Treasurer': ['documents', 'tasks', 'meetings'], 'PR Officer': ['initiatives', 'meetings', 'tasks'], 'Social Media Strategist': ['tasks', 'initiatives', 'meetings'], 'Events Organizer': ['meetings', 'tasks', 'documents'], 'University Representative': ['reports', 'meetings', 'tasks'] };
-  function defaultLayout(pos, exec) { var base = (POSITIONS[pos] || POSITIONS.Member).order.slice(), ord = base; if (exec) { var f = EXEC_FIRST[pos] || ['meetings', 'tasks', 'documents'], rest = base.filter(function (x) { return f.indexOf(x) < 0; }), at = rest.indexOf('stats') >= 0 ? rest.indexOf('stats') + 1 : 0; ord = rest.slice(0, at).concat(f, rest.slice(at)); } return { order: ord, hidden: [], sizes: {}, pinned: [], collapsed: false }; }
+  function defaultLayout(pos, exec) { var base = (POSITIONS[pos] || POSITIONS.Member).order.slice(), ord = base; if (!exec) { var si = base.indexOf('stats'); base.splice(si < 0 ? 0 : si + 1, 0, 'meetings'); ord = base; } if (exec) { var f = EXEC_FIRST[pos] || ['meetings', 'tasks', 'documents'], rest = base.filter(function (x) { return f.indexOf(x) < 0; }), at = rest.indexOf('stats') >= 0 ? rest.indexOf('stats') + 1 : 0; ord = rest.slice(0, at).concat(f, rest.slice(at)); } return { order: ord, hidden: [], sizes: {}, pinned: [], collapsed: false }; }
   function layout() { return ST.prefs.layout; }
 
   /* ------------------------------------------------------------------ widgets */
@@ -143,10 +143,10 @@
       return sectionHead('Analytics') + '<div class="mini"><span><b data-count="' + c.gi.filter(rec).length + '">0</b>new sign-ups (30 days)</span><span><b data-count="' + c.rows.filter(rec).length + '">0</b>new opportunities</span></div>' +
         (by.length ? by.map(function (x) { return '<div class="brow"><span>' + E(x[0]) + '</span><span class="btrack"><span class="bfill" style="width:' + Math.max(4, Math.round(x[1] / max * 100)) + '%"></span></span><b>' + x[1] + '</b></div>'; }).join('') : '<div class="empty"><b>No published opportunities yet</b></div>');
     } },
-    meetings: { t: 'Upcoming meetings', exec: true, size: 'l', render: function (c, x) {
+    meetings: { t: 'Upcoming meetings', shared: true, size: 'l', render: function (c, x) {
       var l = (c.xd.meetings || []).filter(function (m) { return m.status === 'scheduled' && m.meeting_date >= c.today; }).slice(0, x ? 6 : 3);
       return sectionHead('Upcoming meetings', '<button type="button" class="lnk" data-v="meetings">All meetings</button>') + (l.length ? '<div class="cards">' + l.map(function (m) { var n = daysUntil(m.meeting_date, c.today), mine = (c.xd.attendance || []).filter(function (a) { return a.meeting_id === m.id && a.user_id === c.userId; })[0];
-        return '<article class="evc"><div class="evb"><span class="kick">' + E(m.category) + ' · ' + E(countdown(n)) + '</span><h4>' + E(m.title) + '</h4><p class="muted">' + E(c.fmtDate(m.meeting_date)) + (m.start_time ? ' · ' + E(c.fmtTime(m.start_time)) : '') + (m.venue ? ' · ' + E(m.venue) : '') + '</p><p class="muted">' + (m.agenda ? 'Agenda ready' : 'No agenda yet') + ' · ' + (m.online_url ? 'Online' : 'In person') + ' · You: ' + E(mine ? mine.status : 'no reply') + '</p><div class="acts"><button type="button" class="lnk" data-v="meetings">View agenda</button>' + (m.online_url ? '<a class="lnk" href="' + E(m.online_url) + '" target="_blank" rel="noopener noreferrer">Join</a>' : '') + '</div></div></article>'; }).join('') + '</div>' : '<div class="empty"><b>No upcoming meetings</b><p>Scheduled meetings appear here with a countdown.</p><button type="button" class="btn s" data-v="meetings">Schedule a meeting</button></div>');
+        return '<article class="evc"><div class="evb"><span class="kick">' + E(m.category) + ' · ' + E(countdown(n)) + '</span><h4>' + E(m.title) + '</h4><p class="muted">' + E(c.fmtDate(m.meeting_date)) + (m.start_time ? ' · ' + E(c.fmtTime(m.start_time)) : '') + (m.venue ? ' · ' + E(m.venue) : '') + '</p><p class="muted">' + (c.isExec ? (m.agenda ? 'Agenda ready' : 'No agenda yet') + ' · ' : '') + (m.online_url ? 'Online' : 'In person') + (c.isExec ? ' · You: ' + E(mine ? mine.status : 'no reply') : '') + '</p><div class="acts"><button type="button" class="lnk" data-v="meetings">' + (c.isExec ? 'View agenda' : 'Details') + '</button>' + (m.online_url ? '<a class="lnk" href="' + E(m.online_url) + '" target="_blank" rel="noopener noreferrer">Join</a>' : '') + '</div></div></article>'; }).join('') + '</div>' : '<div class="empty"><b>No upcoming meetings</b><p>Scheduled meetings appear here with a countdown.</p>' + (c.isExec ? '<button type="button" class="btn s" data-v="meetings">Schedule a meeting</button>' : '') + '</div>');
     } },
     tasks: { t: 'My tasks', exec: true, size: 'm', render: function (c, x) {
       var mine = (c.xd.tasks || []).filter(function (t) { return t.assignee === c.userId; }), open = mine.filter(function (t) { return t.status !== 'done'; }).sort(function (a, b) { return (a.due_date || '9') < (b.due_date || '9') ? -1 : 1; }), done = mine.length - open.length;
@@ -187,11 +187,11 @@
     } }
   };
   function actionsFor(c, n) {
-    var pos = c.position || 'Member', keys = (c.isExec ? ['meetings', 'tasks'] : []).concat((POSITIONS[pos] || POSITIONS.Member).actions, ['docs', 'reports', 'subs', 'customize', 'people']), out = [], seen = {};
+    var pos = c.position || 'Member', keys = (c.isExec ? ['meetings', 'tasks'] : ['meetings']).concat((POSITIONS[pos] || POSITIONS.Member).actions, ['docs', 'reports', 'subs', 'customize', 'people']), out = [], seen = {};
     keys.forEach(function (k) { var a = ACTION[k]; if (!a || seen[k] || (a[2] === true && !c.isAdmin) || (a[2] === 'x' && !c.isExec)) return; seen[k] = 1; out.push(a); });
     return out.slice(0, n);
   }
-  function allowed(id, c) { var w = WIDGETS[id]; return w && (!w.admin || c.isAdmin) && (!w.exec || c.isExec) && (id !== 'chapter' || c.position === 'University Representative'); }
+  function allowed(id, c) { var w = WIDGETS[id]; return w && (!w.admin || c.isAdmin) && (!w.exec || c.isExec) && (!w.shared || c.isExec || (c.xd && c.xd.ready)) && (id !== 'chapter' || c.position === 'University Representative'); }
   function sizeOf(id) { return layout().sizes[id] || WIDGETS[id].size; }
 
   /* ------------------------------------------------------------------ rendering */
@@ -258,9 +258,9 @@
     var out = attentionItems(c).map(function (a) { return { t: a[0], v: a[1], tone: 'hot' }; });
     deadlineList(c).filter(function (r) { return daysUntil(r.deadline, c.today) <= 7; }).slice(0, 5).forEach(function (r) { out.push({ t: r.title + ' closes ' + countdown(daysUntil(r.deadline, c.today)).toLowerCase(), v: 'list' }); });
     upcomingEvents(c).filter(function (e) { return daysUntil(e.event_date, c.today) <= 7; }).slice(0, 5).forEach(function (e) { out.push({ t: e.title + ' · ' + countdown(daysUntil(e.event_date, c.today)).toLowerCase(), v: 'events' }); });
-    if (c.isExec && c.xd) {
+    if (c.xd) {
       (c.xd.meetings || []).filter(function (m) { return m.status === 'scheduled' && m.meeting_date >= c.today && daysUntil(m.meeting_date, c.today) <= 7; }).slice(0, 4).forEach(function (m) { out.push({ t: 'Meeting: ' + m.title + ' · ' + countdown(daysUntil(m.meeting_date, c.today)).toLowerCase(), v: 'meetings' }); });
-      (c.xd.tasks || []).filter(function (t) { return t.assignee === c.userId && t.status !== 'done' && t.due_date && daysUntil(t.due_date, c.today) <= 3; }).slice(0, 4).forEach(function (t) { out.push({ t: 'Task due ' + countdown(daysUntil(t.due_date, c.today)).toLowerCase() + ': ' + t.title, v: 'tasks', tone: 'hot' }); });
+      if (c.isExec) (c.xd.tasks || []).filter(function (t) { return t.assignee === c.userId && t.status !== 'done' && t.due_date && daysUntil(t.due_date, c.today) <= 3; }).slice(0, 4).forEach(function (t) { out.push({ t: 'Task due ' + countdown(daysUntil(t.due_date, c.today)).toLowerCase() + ': ' + t.title, v: 'tasks', tone: 'hot' }); });
     }
     return out;
   }

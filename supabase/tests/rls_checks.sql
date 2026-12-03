@@ -818,6 +818,41 @@ select zz_rls_test.val('013 removed member loses access immediately',
   $q$select (select count(*) from public.executive_members)::text$q$, '1');
 reset role;
 
+
+-- MIGRATION 014: meetings open to everyone with a dashboard login
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select zz_rls_test.ok('014 admin creates a shared meeting',
+  $q$insert into public.meetings (title, meeting_date, online_url, agenda, audience) values ('zz Open meeting', current_date+2, 'https://meet.example/open', 'SECRET AGENDA', 'everyone')$q$);
+select zz_rls_test.ok('014 admin creates an executive-only meeting',
+  $q$insert into public.meetings (title, meeting_date, audience) values ('zz Private meeting', current_date+2, 'executive')$q$);
+select zz_rls_test.denied('014 invalid audience refused',
+  $q$insert into public.meetings (title, meeting_date, audience) values ('zz bad audience', current_date, 'public')$q$, 'check constraint');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a3"}', true);
+select zz_rls_test.val('014 non-executive editor sees only the shared meeting',
+  $q$select string_agg(title, ',') from public.shared_meetings()$q$, 'zz Open meeting');
+select zz_rls_test.val('014 non-executive gets the join link',
+  $q$select online_url from public.shared_meetings() limit 1$q$, 'https://meet.example/open');
+select zz_rls_test.val('014 shared view exposes no agenda column',
+  $q$select (to_jsonb(s) ? 'agenda')::text from public.shared_meetings() s limit 1$q$, 'false');
+select zz_rls_test.val('014 non-executive still cannot read the meetings table',
+  $q$select count(*)::text from public.meetings$q$, '0');
+select zz_rls_test.val('014 non-executive still cannot read attendance',
+  $q$select count(*)::text from public.meeting_attendance$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a4"}', true);
+select zz_rls_test.denied('014 account without a dashboard role is refused',
+  $q$select * from public.shared_meetings()$q$, 'dashboard login');
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select zz_rls_test.denied('014 visitors cannot call shared_meetings', $q$select * from public.shared_meetings()$q$, 'permission denied');
+reset role;
+
 -- ---------------------------------------------------------------------------
 -- REPORT. The error below is intentional: raising it makes the database undo the whole script.
 -- ---------------------------------------------------------------------------
