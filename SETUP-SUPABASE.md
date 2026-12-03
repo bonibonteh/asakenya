@@ -106,3 +106,7 @@ The site is plain static files with no build step and no hard-coded domain. Ever
 - **Any other static host** (GitHub Pages, S3, shared hosting): upload the files as they are. If the host cannot rewrite URLs, the dashboard is always available at `/admin.html`.
 - **After moving to a new domain:** in Supabase, set Authentication, then URL Configuration, then Site URL to the new address and add it under Redirect URLs. Password-reset emails use this.
 - The site must sit at the root of its domain (`https://example.org/`), not in a sub-folder.
+
+## Workspace layout and dark mode (migration 012)
+Run `supabase/migrations/012_workspace_preferences.sql` in the SQL Editor (after 001). It creates `workspace_preferences`: one row per signed-in person holding light/dark mode, their widget layout (order, hidden, sizes, pinned) and private notes. Each person can read and write only their own row; visitors have no access; it cannot grant or change any role. Until it is run, the dashboard still works and layouts are kept in that browser only (a message says so).
+A person's position (President, Treasurer, University Representative…) and chapter are chosen at sign-up or under My profile. They only change how the workspace looks and never give access.

@@ -603,6 +603,48 @@ select zz_rls_test.val('006 public cannot see rejected one as opportunity',
   $q$select count(*)::text from public.opportunities where title in ('zz pub rej','zz pub old')$q$, '0');
 reset role;
 
+
+-- ---------------------------------------------------------------------------
+-- MIGRATION 012: workspace preferences (own row only)
+-- ---------------------------------------------------------------------------
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.ok('012 user saves own preferences',
+  $q$insert into public.workspace_preferences (user_id, mode, layout, notes) values ('00000000-0000-4000-8000-0000000000a2','dark','{"order":["stats"]}','my note')$q$);
+select zz_rls_test.denied('012 user cannot write for someone else',
+  $q$insert into public.workspace_preferences (user_id) values ('00000000-0000-4000-8000-0000000000a3')$q$, 'row-level security');
+select zz_rls_test.ok('012 user updates own preferences',
+  $q$update public.workspace_preferences set mode='light', layout='{"order":["notes","stats"],"hidden":["news"]}' where user_id='00000000-0000-4000-8000-0000000000a2'$q$);
+select zz_rls_test.val('012 user reads own row',
+  $q$select (mode||notes)::text from public.workspace_preferences$q$, 'lightmy note');
+select zz_rls_test.denied('012 bad mode refused',
+  $q$update public.workspace_preferences set mode='neon'$q$, 'check constraint');
+select zz_rls_test.denied('012 oversized layout refused',
+  $q$update public.workspace_preferences set layout = jsonb_build_object('x', repeat('a', 9000))$q$, 'check constraint');
+select zz_rls_test.denied('012 oversized notes refused',
+  $q$update public.workspace_preferences set notes = repeat('a', 3001)$q$, 'check constraint');
+select zz_rls_test.denied('012 cannot move the row to another user',
+  $q$update public.workspace_preferences set user_id='00000000-0000-4000-8000-0000000000a3'$q$, 'permission denied');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a3"}', true);
+select zz_rls_test.val('012 another user sees none of it',
+  $q$select count(*)::text from public.workspace_preferences$q$, '0');
+select zz_rls_test.val('012 another user cannot update it',
+  $q$with u as (update public.workspace_preferences set notes='hacked' returning 1) select count(*)::text from u$q$, '0');
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select zz_rls_test.denied('012 visitors have no access',
+  $q$select count(*) from public.workspace_preferences$q$, 'permission denied');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a4"}', true);
+select zz_rls_test.denied('012 saving preferences cannot be used to gain a role',
+  $q$insert into public.staff_roles (user_id, role) values ('00000000-0000-4000-8000-0000000000a4','admin')$q$, 'permission denied');
+reset role;
+
 -- ---------------------------------------------------------------------------
 -- REPORT. The error below is intentional: raising it makes the database undo the whole script.
 -- ---------------------------------------------------------------------------

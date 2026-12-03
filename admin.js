@@ -129,6 +129,7 @@
     if (['home', 'list'].indexOf(S.preferences.startPage) < 0) S.preferences.startPage = 'home';
   }
   function applyPreferences() {
+    if (window.ASA_WS) window.ASA_WS.applyStoredMode();
     var p = S.preferences || {};
     document.body.setAttribute('data-admin-theme', p.theme || 'forest');
     document.body.classList.toggle('admin-compact', !!p.compact);
@@ -169,12 +170,16 @@
       study_year: meta.study_year || '',
       phone: meta.phone || '',
       bio: meta.bio || '',
-      motivation_message: meta.motivation_message || ''
+      motivation_message: meta.motivation_message || '',
+      position: meta.position || '',
+      chapter: meta.chapter || ''
     };
     app.innerHTML = nav('profile') + '<h2>My profile</h2><p class="note">Edit your profile photo, personal details, and the motivational message shown on your workspace. Changes are saved to your account.</p>' +
       '<div class="card"><h3>Profile details</h3><form id="profileForm" class="f">' +
       '<label>Full name<input name="full_name" maxlength="120" autocomplete="name" value="' + esc(profile.full_name) + '" placeholder="Your full name" required></label>' +
       '<label>Profile photo<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp"><small>Choose a JPG, PNG or WebP image from your device (up to 10 MB). Leave empty to keep your current photo.</small></label>' +
+      '<label>Position<select name="position"><option value="">Member / not listed</option>' + window.ASA_WS.POSITIONS.filter(function (x) { return x !== 'Member'; }).map(function (x) { return '<option' + (x === profile.position ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select><small>Changes how your workspace looks. It does not give or change access.</small></label>' +
+      '<label>University chapter<select name="chapter"><option value="">None</option>' + Object.keys(window.ASA_WS.CHAPTERS).map(function (x) { return '<option' + (x === profile.chapter ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select><small>Used for University Representatives to show campus activity.</small></label>' +
       '<label>University / institution<input name="university" maxlength="160" value="' + esc(profile.university) + '" placeholder="Your university or institution"></label>' +
       '<label>Course / programme<input name="course" maxlength="160" value="' + esc(profile.course) + '" placeholder="Architecture, Interior Design, etc."></label>' +
       '<label>Year of study / graduation year<input name="study_year" maxlength="20" value="' + esc(profile.study_year) + '" placeholder="e.g. Year 3 or 2025"></label>' +
@@ -203,7 +208,7 @@
       b.disabled = true;
       try {
         if (avatarFile) avatar = await uploadFile(avatarFile);
-        var data = { full_name: name, name: name, avatar_url: avatar, university: university, course: course, study_year: studyYear, phone: phone, bio: bio, motivation_message: motivation };
+        var data = { full_name: name, name: name, avatar_url: avatar, university: university, course: course, study_year: studyYear, phone: phone, bio: bio, motivation_message: motivation, position: f.position.value, chapter: f.chapter.value };
         var res = await api(function (t) { return DB.request('/auth/v1/user', { method: 'PUT', token: t, body: { data: data } }); });
         S.profileName = name;
         S.session.user.user_metadata = Object.assign({}, S.session.user.user_metadata || {}, data);
@@ -622,60 +627,25 @@
   /* ---------------- overview ---------------- */
   async function viewHome() {
     setPath('/admin');
-    app.innerHTML = nav('home') + '<h2>Overview</h2><p>Loading...</p>'; bindNav();
+    app.innerHTML = nav('home') + window.ASA_WS.skeleton(); bindNav();
     try {
       await loadRows();
-      var ev = [], an = [], pf = [], gi = [], al = [], ss = [];
+      var ev = [], an = [], pf = [], gi = [], al = [], ss = [], W = window.ASA_WS;
+      var sel = function (tb, q) { return api(function (t) { return DB.select(tb, q, t); }).then(function (r) { return r || []; }); };
+      ev = await sel('events', 'select=id,title,association,category,status,event_date,start_time,venue,online_url,registration_url,image_url,description,created_at,updated_at&limit=500').catch(function (e) { if (e && e.handled) throw e; return []; });
+      an = await sel('announcements', 'select=id,title,kind,body,status,published_at,created_at,updated_at&limit=200').catch(function (e) { if (e && e.handled) throw e; return []; });
       if (isAdmin()) {
-        var sel = function (tb, q) { return api(function (t) { return DB.select(tb, q, t); }).then(function (r) { return r || []; }); };
-        var all = await Promise.all([sel('events', 'select=id,status,event_date&limit=1000'), sel('announcements', 'select=id,status&limit=1000'), sel('portfolio_submissions', 'select=id,status,created_at&limit=1000'), sel('graduate_interest', 'select=id,created_at&limit=1000'), sel('alert_subscriptions', 'select=id,created_at&limit=1000')]);
+        var all = await Promise.all([Promise.resolve(ev), Promise.resolve(an), sel('portfolio_submissions', 'select=id,status,created_at&limit=1000'), sel('graduate_interest', 'select=id,created_at&limit=1000'), sel('alert_subscriptions', 'select=id,created_at&limit=1000')]);
         ev = all[0]; an = all[1]; pf = all[2]; gi = all[3]; al = all[4];
         try { ss = await sel('student_submissions', 'select=id,status,created_at&limit=1000'); } catch (e2) { ss = []; /* table not created yet: show zeros */ }
       }
     } catch (e) { if (!e.handled) { app.innerHTML = nav('home') + '<div class="card"><b>Could not load the overview.</b><p>' + esc(fmtErr(e)) + '</p></div>'; bindNav(); } return; }
-    var c = counts(), t0 = today(), exp = S.rows.filter(function (r) { return r.status === 'published' && r.deadline && r.deadline < t0; }).length;
-    function stat(n, label, v, tone) { return '<button type="button" class="stat ' + (tone || '') + '" data-v="' + v + '"><b>' + n + '</b><span>' + label + '</span></button>'; }
-    var user = S.session && S.session.user || {};
-    var meta = user.user_metadata || {};
-    var motivation = (meta.motivation_message || '').trim() || 'Keep learning, keep designing, and keep showing up. Your next great idea could shape the future of architecture in Kenya.';
-    var h = nav('home');
+    var user = S.session && S.session.user || {}, meta = user.user_metadata || {};
     var displayName = (meta.full_name || meta.name || S.profileName || (user.email || '').split('@')[0] || 'there').trim();
-    var firstName = displayName.split(/\s+/)[0] || 'there';
-    var initials = displayName.split(/\s+/).slice(0, 2).map(function (part) { return part.charAt(0).toUpperCase(); }).join('') || 'A';
-    var avatarCard = meta.avatar_url
-      ? '<img src="' + esc(meta.avatar_url) + '" alt="Profile photo" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.75);flex:0 0 88px">'
-      : '<div aria-label="Profile initials" style="width:88px;height:88px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.55);font-size:28px;font-weight:800;flex:0 0 88px">' + esc(initials) + '</div>';
-    h += '<section class="card" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:24px;background:var(--card,#fff);color:var(--ink,#19382b);border:1px solid var(--line,#dce6df);border-left:5px solid #287653;border-radius:16px;margin-bottom:24px">' +
-      avatarCard + '<div style="flex:1;min-width:180px"><p style="margin:0 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#287653;font-weight:700">YOUR ASAKENYA SPACE</p><h2 style="color:var(--ink,#19382b);margin:0 0 8px">Welcome back, ' + esc(firstName) + '!</h2><p style="margin:0;color:var(--muted,#5d6d64)">Your ideas, connections, and next opportunities start here.</p></div>' +
-      '<button type="button" class="btn o" data-v="profile">Edit profile</button></section>';
-    if (isAdmin()) {
-      var evUp = ev.filter(function (e) { return e.status === 'published' && e.event_date >= t0; }).length;
-      var pend = c.pending, pfp = pf.filter(function (p) { return p.status === 'pending'; }).length;
-      var ssp = ss.filter(function (x) { return x.status === 'pending'; }).length;
-      if (pend || pfp || ssp) h += '<div class="card attn"><b>Needs your attention</b><br>' + (ssp ? ssp + ' student submission' + (ssp === 1 ? '' : 's') + ' awaiting review. ' : '') + (pend ? pend + ' opportunit' + (pend === 1 ? 'y is' : 'ies are') + ' awaiting approval. ' : '') + (pfp ? pfp + ' portfolio' + (pfp === 1 ? '' : 's') + ' to review.' : '') + '</div>';
-      h += '<h3>Student Hub submissions</h3><div class="stats">' + stat(ssp, 'Awaiting review', 'subs', ssp ? 'hot' : '') + stat(ss.filter(function (x) { return x.status === 'approved'; }).length, 'Approved', 'subs') + stat(ss.filter(function (x) { return x.status === 'rejected'; }).length, 'Rejected', 'subs') + '</div>' +
-        '<h3>Opportunities</h3><div class="stats">' + stat(c.published, 'Published', 'list') + stat(c.pending, 'Awaiting approval', 'list', c.pending ? 'hot' : '') + stat(c.draft, 'Drafts', 'list') + stat(c.archived, 'Archived', 'list') + stat(exp, 'Published but past deadline', 'list') + '</div>' +
-        '<h3>Events</h3><div class="stats">' + stat(evUp, 'Upcoming (published)', 'events') + stat(ev.filter(function (e) { return e.status === 'published' && e.event_date < t0; }).length, 'Past (published)', 'events') + stat(ev.filter(function (e) { return e.status === 'draft'; }).length, 'Drafts', 'events') + '</div>' +
-        '<h3>Announcements</h3><div class="stats">' + stat(an.filter(function (e) { return e.status === 'published'; }).length, 'Published', 'news') + stat(an.filter(function (e) { return e.status === 'draft'; }).length, 'Drafts', 'news') + '</div>' +
-        '<h3>Graduate hub</h3><div class="stats">' + stat(gi.length, 'Network sign-ups', 'people') + stat(al.length, 'Alert interest', 'people') + stat(pfp, 'Portfolios to review', 'people', pfp ? 'hot' : '') + '</div>';
-      /* ---- analytics ---- */
-      var recent30 = function (r) { return r.created_at && String(r.created_at) >= addDays(t0, -30); };
-      h += '<h3>Last 30 days</h3><div class="stats">' + stat(gi.filter(recent30).length, 'New network sign-ups', 'people') + stat(al.filter(recent30).length, 'New alert interest', 'people') + stat(pf.filter(recent30).length, 'New portfolios', 'people') +
-        stat(S.rows.filter(function (r) { return r.created_at && String(r.created_at) >= addDays(t0, -30); }).length, 'New opportunities', 'list') + '</div>';
-      var byCat = CATS.map(function (cat) { return [cat, S.rows.filter(function (r) { return r.category === cat && r.status === 'published'; }).length]; }).filter(function (x) { return x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
-      if (byCat.length) {
-        var max = byCat[0][1];
-        h += '<h3>Published opportunities by category</h3><div class="card">' + byCat.map(function (x) {
-          return '<div class="brow"><span>' + esc(x[0]) + '</span><span class="btrack"><span class="bfill" style="width:' + Math.max(3, Math.round(x[1] / max * 100)) + '%"></span></span><b>' + x[1] + '</b></div>';
-        }).join('') + '</div>';
-      }
-      var next5 = S.rows.filter(function (r) { return r.status === 'published' && r.deadline && r.deadline >= t0; }).sort(function (a, b) { return a.deadline < b.deadline ? -1 : 1; }).slice(0, 5);
-      if (next5.length) h += '<h3>Next deadlines</h3><div class="card"><ul class="dl">' + next5.map(function (r) { return '<li><b>' + esc(fmtDate(r.deadline)) + '</b> &middot; ' + esc(r.title) + ' <span class="note">(' + esc(r.organisation) + ')</span></li>'; }).join('') + '</ul></div>';
-    } else {
-      h += '<p class="note">You can add opportunities and submit them for approval. An administrator publishes them.</p><h3>Your opportunities</h3><div class="stats">' + stat(c.draft, 'Drafts', 'list') + stat(c.pending, 'Awaiting approval', 'list') + stat(c.published, 'Published', 'list') + '</div><p><button type="button" class="btn" data-v="new">Add an opportunity</button></p>';
-    }
-    h += '<section class="motivation-panel"><span class="motivation-mark" aria-hidden="true">“</span><div><p class="motivation-label">A NOTE TO KEEP YOU GOING</p><p class="motivation-copy">' + esc(motivation) + '</p><p class="motivation-signoff">Your ideas matter. Keep building.</p></div><button type="button" class="btn o" data-v="profile">Edit message</button></section>';
-    app.innerHTML = h; bindNav();
+    var ctx = { DB: DB, api: api, go: go, userId: user.id, meta: meta, displayName: displayName, position: meta.position || '', chapter: meta.chapter || '', isAdmin: isAdmin(), today: today(), addDays: addDays, fmtDate: fmtDate, fmtTime: fmtTime,
+      todayLong: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), rows: S.rows, counts: counts(), ev: ev, an: an, ss: ss, pf: pf, gi: gi, al: al };
+    try { await W.load(ctx); } catch (e) { if (e && e.handled) return; }
+    app.innerHTML = nav('home') + W.html(ctx); bindNav(); W.mount(app.querySelector('.ws'), ctx);
   }
 
   /* ---------------- events and announcements (administrators) ---------------- */
