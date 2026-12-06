@@ -41,6 +41,7 @@ const TIERS=['Strategic partner','Gold partner','Silver partner','Supporting par
 const INV=[['Student','Join your university association.'],['Member association','Join the national network.'],['Professional','Become a mentor or collaborator.'],['Company','Partner with ASA Kenya.'],['University','Collaborate with ASA Kenya.'],['Media','Partner on architecture student stories.']];
 const $=s=>document.querySelector(s),el=(t,h,c)=>{const e=document.createElement(t);if(h)e.innerHTML=h;if(c)e.className=c;return e};
 const slug=x=>x.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'');
+EVENTS.forEach(e=>{e.id=slug(e.title)+'-'+e.date});
 const RESOURCES=[],PARTNERS=[{name:'The Architects Alliance',url:'https://thearchitectsalliance.org/',note:'Current ASA Kenya partner. Partnership details to be confirmed.'}];
 const RESCATS=['Design','Research','Urbanism','Construction','Sustainability','Digital Design','Representation','Professional Practice','Competition Resources'].map(n=>[n,n+' references and learning materials made available through ASA Kenya.']);RESCATS[0][1]='Architecture design references and learning materials made available through ASA Kenya.';
 const DIR={hub:{base:'Student Hub',sheet:'STUDENT HUB',tab:'hub',items:HUB.filter(h=>h[0]!='Resources'),data:OPPS,empty:n=>`No ${n.toLowerCase()} have been published yet. Opportunities will appear here after review by ASA Kenya.`,cta:n=>[n=='Competitions'?'Submit a competition':'Submit an opportunity','Submit an opportunity']},
@@ -48,19 +49,30 @@ const DIR={hub:{base:'Student Hub',sheet:'STUDENT HUB',tab:'hub',items:HUB.filte
 function renderCat(b,sb){const D=DIR[b],it=D.items.find(i=>slug(i[0])==sb),nm=it[0],t=D.suffix&&!/resources$/i.test(nm)?nm+' Resources':nm;document.title='ASA Kenya | '+t;
  const draw=q=>{const l=D.data.filter(o=>o.status=='approved'&&o.category==nm&&(!q||JSON.stringify(o).toLowerCase().includes(q)));const box=$('#cl');box.innerHTML='';
   if(!l.length){box.append(el('div',q?`<b>No matches</b>`:`<b>None listed yet</b><p>${D.empty(nm)}</p>`,'empty'));return}
+  if(b=='hub'&&l.every(o=>o.id)){box.insertAdjacentHTML('beforeend',ASA_CARDS.grid(l.map(ASA_CARDS.oCard)));return}
   l.forEach(o=>{const u=(x,y)=>x&&/^https:\/\//.test(x)?`<a href="${x}" target="_blank" rel="noopener noreferrer">${y}</a> `:'';box.append(el('div',`<div><h3>${o.title}</h3><p>${[o.organisation||o.author,o.location,o.type].filter(Boolean).join(', ')}</p><p>${o.description||''}</p>${o.eligibility?`<p><b>Eligibility:</b> ${o.eligibility}</p>`:''}${u(o.applyUrl,'Apply')}${u(o.officialUrl||o.url,'Official website')}${u(o.download,'Download')}</div><div>${o.deadline?`<div class="note">Deadline: ${o.deadline}</div>`:''}<span class="badge">Approved</span></div>`,'item'))})};
  const [cl,ct]=D.cta(nm);
  $('#cat').innerHTML=`<div class="wrap"><p class="note"><a href="#${D.tab}">${D.sheet}</a> / S-${String(D.items.indexOf(it)+1).padStart(2,'0')}</p><h2>${t}</h2><p class="sub">${it[1]}</p><label class="hs">Search ${t.toLowerCase()}<input id="cq" type="search" autocomplete="off"></label><div id="cl" style="margin-top:22px"></div>
  <p style="margin-top:26px"><a class="btn" href="#contact" data-type="${ct}">${cl}</a></p>${D.help?`<div class="cell" style="margin-top:30px"><h3>Need help?</h3><p>Looking for a resource, reference or guide? Tell ASA Kenya what you need and the team can review the request.</p><a class="btn o" href="#contact" data-type="Resource help">Ask for help</a></div>`:''}
  <div class="cats" role="navigation" aria-label="Other categories">${D.items.map(i=>{const icons={'Competitions':'<path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v2a4 4 0 0 0 4 4M16 6h3v2a4 4 0 0 1-4 4M12 12v4m-4 3h8m-6-3h4"/>','Internships':'<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5h6v2M4 12h16m-10 0v2h4v-2"/>','Scholarships':'<path d="m3 8 9-5 9 5-9 5-9-5Z"/><path d="M7 11v5c3 3 7 3 10 0v-5m5-3v7"/>','Mentorship':'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m1-5a5 5 0 0 1 5 5"/>','Workshops':'<path d="m14 6 4 4M4 20l5-1 10-10-4-4L5 15l-1 5Z"/><path d="m3 4 2 2m3-4v3M2 10h3"/>','Site visits':'<path d="M3 20h18M5 20V8l7-4 7 4v12M9 20v-6h6v6M8 10h1m6 0h1"/>','Exhibitions':'<rect x="4" y="4" width="16" height="16" rx="1"/><path d="m6 16 4-5 3 3 2-2 3 4M9 8h.01"/>','Fellowships':'<path d="M12 3 14 9l6 1-4 4 1 6-5-3-5 3 1-6-4-4 6-1 2-6Z"/>','Calls for papers':'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h4M9 12h7m-7 4h7"/>','Research':'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M8 10h5m-2.5-2.5v5"/>','Volunteering':'<path d="M12 20s-8-4.5-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.5-8 10-8 10Z"/>'};const svg='<svg class="cat-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(icons[i[0]]||'<circle cx="12" cy="12" r="8"/>')+'</svg>';return `<a class="chip" href="#${b}/${slug(i[0])}"${i[0]==nm?' aria-current="page"':''}>${svg}<span>${i[0]}</span></a>`}).join('')}</div></div>`;
  draw('');$('#cq').oninput=e=>draw(e.target.value.trim().toLowerCase())}
+/* DETAIL PAGES: #opportunity/<id> and #event/<id> */
+function renderDetail(kind,id){const box=$('#detail');if(!box)return;id=decodeURIComponent(id||'');
+ if(kind=='opportunity'){const o=(window.ASA_ALL||[]).find(x=>String(x.id)==id),st=window.ASA_OPP_STATE?window.ASA_OPP_STATE():'loading';
+  if(!o){box.innerHTML=st=='loading'?ASA_CARDS.loading():ASA_CARDS.missing('opportunity');document.title='ASA Kenya | Opportunity';return}
+  box.innerHTML=ASA_CARDS.oDetail(o);document.title='ASA Kenya | '+o.title.replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;|&gt;/g,'')}
+ else{const e=EVENTS.find(x=>String(x.id)==id);
+  if(!e){box.innerHTML=EV_STATE=='loading'?ASA_CARDS.loading():ASA_CARDS.missing('event');document.title='ASA Kenya | Event';return}
+  box.innerHTML=ASA_CARDS.eDetail(e);{const m=box.querySelector('.dt-main'),ac=box.querySelector('.dt-acts');if(m&&(e.anim||e.programme)){const w=document.createElement('div');w.innerHTML=(e.anim?launchHtml(e):'')+(e.programme?progHtml(e):'');if(ac)ac.before(w);else m.append(w);armLau(box)}}document.title='ASA Kenya | '+e.title.replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;|&gt;/g,'')}}
+function refreshDetail(){const m=(location.hash||'').slice(1).split('/');if(m[1]&&(m[0]=='opportunity'||m[0]=='event')){const y=scrollY;renderDetail(m[0],m[1]);scrollTo(0,y)}}
+let EV_STATE='loading';
 /* TABS */
 const TABS=[...document.querySelectorAll('main>section')];let cur='';
 function route(){const raw=(location.hash||'#home').slice(1),[b,sb]=raw.split('/');let h=b,nav=b;
- if(sb&&DIR[b]&&DIR[b].items.some(i=>slug(i[0])==sb)){h='cat';nav=DIR[b].tab}else if(!TABS.some(s=>s.dataset.tab==h))h=nav='home';
- if(raw!=cur){cur=raw;if(h=='cat')renderCat(b,sb);document.body.dataset.tab=h;TABS.forEach(s=>s.classList.toggle('on',s.dataset.tab==h));
+ if(sb&&DIR[b]&&DIR[b].items.some(i=>slug(i[0])==sb)){h='cat';nav=DIR[b].tab}else if(sb&&(b=='opportunity'||b=='event')){h='detail';nav=b=='event'?'events':'hub'}else if(!TABS.some(s=>s.dataset.tab==h))h=nav='home';
+ if(raw!=cur){cur=raw;if(h=='cat')renderCat(b,sb);if(h=='detail')renderDetail(b,sb);document.body.dataset.tab=h;TABS.forEach(s=>s.classList.toggle('on',s.dataset.tab==h));
  document.querySelectorAll('#lk a').forEach(a=>a.getAttribute('href')=='#'+nav?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- scrollTo(0,0);dispatchEvent(new Event('resize'));if(h=='home')document.title='ASA Kenya | Architecture Students Association of Kenya';else if(h!='cat')document.title='ASA Kenya | '+h[0].toUpperCase()+h.slice(1)}}
+ scrollTo(0,0);dispatchEvent(new Event('resize'));if(h=='home')document.title='ASA Kenya | Architecture Students Association of Kenya';else if(h!='cat'&&h!='detail')document.title='ASA Kenya | '+h[0].toUpperCase()+h.slice(1)}}
 addEventListener('hashchange',route);route();
 /* UI */
 $('#mb').onclick=function(){const o=$('#lk').classList.toggle('open');this.setAttribute('aria-expanded',o)};
@@ -75,7 +87,7 @@ function renderOpps(){const l=OPPS.filter(o=>o.status=='approved'&&(cat=='All'||
  document.querySelectorAll('#ht button.tile').forEach(t=>t.setAttribute('aria-pressed',t.dataset.c==cat));
  if(!l.length&&OPP_STATE!='ready'&&OPP_STATE!='off'){box.append(el('div',OPP_STATE=='loading'?`<b>Loading opportunities...</b>`:`<b>Opportunities could not be loaded right now</b><p>Please check your connection and refresh the page.</p>`,'empty'));return}
  if(!l.length){box.append(el('div',`<b>${q?'No matches for "'+q.replace(/</g,'&lt;')+'"':'No '+(cat=='All'?'opportunities':cat.toLowerCase())+' published yet'}</b><p>Verified opportunities will appear here with deadlines and application links. Know of one? Submit it for review.</p>`,'empty'));return}
- l.forEach(o=>{const d=o.deadline?Math.ceil((new Date(o.deadline)-new Date())/864e5):null;box.append(el('div',`<div><h3>${o.title}</h3><p>${[o.organisation,o.location].filter(Boolean).join(', ')}. ${o.description}</p>${o.eligibility?`<p><b>Eligibility:</b> ${o.eligibility}</p>`:''}${oLink(o.applyUrl,'Apply')}${oLink(o.officialUrl,'Official website')}${oLink(o.download,'Download')}</div><div>${d!==null&&d>=0&&d<=14?'<span class="badge">Deadline approaching</span>':''}<div class="note">${o.deadline||''}</div></div>`,'item'))})}
+ box.insertAdjacentHTML('beforeend',ASA_CARDS.grid(l.map(ASA_CARDS.oCard)))}
 function mkTiles(box){HUB.forEach((h,i)=>{const res=h[0]=='Resources',n=OPPS.filter(o=>o.status=='approved'&&o.category==h[0]).length;
  const state=res?'library':n?'open':'empty';
  const t=el('a',`<i>S-${String(i+1).padStart(2,'0')}</i><b>${h[0]}</b><span>${h[1]}</span><em class="tile-status ${state}">${res?'Open the library':n?n+' open':'None listed yet'}</em>`,'tile');t.href=res?'#resources':'#hub/'+slug(h[0]);t.dataset.c=h[0];t.style.transitionDelay=i*45+'ms';box.append(t)})}
@@ -100,9 +112,9 @@ function progHtml(e){return `<div class="pgm"><h4>Launch programme</h4>${e.tagli
 function renderEv(a){const b=$('#el');b.innerHTML='';const now=new Date(new Date().toDateString());
  const l=EVENTS.filter(e=>e.status=='approved'&&(a=='All'||e.association==a)).sort((x,y)=>new Date(x.date)-new Date(y.date));
  const up=l.filter(e=>new Date(e.date)>=now),pa=l.filter(e=>new Date(e.date)<now).reverse();
- const row=(e,past)=>el('div',`<div><h3>${e.title}</h3>${e.category?`<p class="note" style="margin:0">${e.category}</p>`:''}<p style="margin:.3em 0"><b>${e.show}</b>, ${e.location}</p><p>${e.description}</p>${e.anim?launchHtml(e):''}${e.programme?progHtml(e):''}${e.link?`<a class="btn" href="${e.link}" target="_blank" rel="noopener noreferrer">${e.lt}</a>`:''}${e.doc?`<a class="btn o" href="${e.doc}" target="_blank" rel="noopener noreferrer">Open attachment</a>`:''}${e.pics?'<div class="pics">'+e.pics.map(p=>`<img src="${p[0]}" alt="${p[1]}" loading="lazy">`).join('')+'</div>':''}</div><span class="badge" style="background:${past?'var(--mut)':'var(--earth)'};align-self:start">${e.association}</span>`,'item');
- b.append(el('h3',`Upcoming`));if(!up.length)b.append(el('div',`<b>No upcoming events listed${a!='All'?' for '+a:''} yet</b><p>Check back soon, or submit an event.</p>`,'empty'));up.forEach(e=>b.append(row(e,0)));
- if(pa.length){{const ph=el('h3','Past events');ph.style.marginTop='40px';b.append(ph)}pa.forEach(e=>b.append(row(e,1)))}armLau(b)}
+ const sect=(t,arr,past,cls)=>{const h=el('h3',t);if(cls)h.style.marginTop='40px';b.append(h);b.insertAdjacentHTML('beforeend',ASA_CARDS.grid(arr.map(e=>ASA_CARDS.eCard(e,past))))};
+ if(!up.length){b.append(el('h3','Upcoming'));b.append(el('div',`<b>No upcoming events listed${a!='All'?' for '+a:''} yet</b><p>Check back soon, or submit an event.</p>`,'empty'))}else sect('Upcoming',up,0);
+ if(pa.length)sect('Past events',pa,1,1)}
 chips('#ec',['ASA Kenya',...ASSOCIATIONS.filter(a=>!a.nm).map(a=>a.short)],renderEv);renderEv('All');
 $('#cal').innerHTML=CAL.map(c=>`<span class="chip" style="cursor:default">${c}: date to be confirmed</span>`).join('');
 $('#ap').innerHTML=APPROACH.map(([h,l])=>`<div class="cell"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
@@ -256,7 +268,7 @@ function mapOpp(r){const u=x=>x&&/^https:\/\//.test(x)?x:'';return{id:r.id,title
 function redrawOpps(){OPPS.length=0;ASA_ALL.filter(o=>o.audience!='graduates').forEach(o=>OPPS.push(o));
  ['#ht','#hp'].forEach(id=>{const b=$(id);if(b){b.innerHTML='';mkTiles(b)}});document.querySelectorAll('.tile').forEach(t=>t.classList.add('in'));
  renderOpps();const m=location.hash.slice(1).split('/');if(m[1]&&DIR[m[0]]&&m[0]=='hub'&&DIR.hub.items.some(i=>slug(i[0])==m[1]))renderCat(m[0],m[1]);
- dispatchEvent(new Event('asa:opps'))}
+ dispatchEvent(new Event('asa:opps'));refreshDetail()}
 async function loadOpps(){if(!window.ASA_DB||!ASA_DB.configured())return;OPP_STATE='loading';renderOpps();
  try{const rows=await ASA_DB.select('opportunities','select='+ASA_DB.OPP_COLS+'&status=eq.published&order=deadline.asc.nullslast,published_at.desc');
   ASA_ALL.length=0;(rows||[]).forEach(r=>ASA_ALL.push(mapOpp(r)));OPP_STATE='ready'}
@@ -273,13 +285,13 @@ function mapEvent(r){const u=x=>x&&/^https:\/\//.test(x)?x:'';const t=r.start_ti
  const img=u(r.image_url),pdf=/\.pdf(\?|$)/i.test(img);
  const place=[r.venue,r.online_url?'Online':''].filter(Boolean).join(' and ');
  const link=u(r.registration_url)||u(r.online_url);
- return{title:esc(r.title),association:r.association,category:r.category||'',date:String(r.event_date).slice(0,10),show:esc(evDate(r.event_date)+(t?', '+t:'')),location:esc(place),description:esc(r.description).replace(/\n/g,'<br>'),
+ return{id:r.id,title:esc(r.title),association:r.association,category:r.category||'',date:String(r.event_date).slice(0,10),show:esc(evDate(r.event_date)+(t?', '+t:'')),location:esc(place),description:esc(r.description).replace(/\n/g,'<br>'),
   status:'approved',link:link,lt:u(r.registration_url)?'Register':'Join online',pics:img&&!pdf?[[img,'Poster for '+esc(r.title)]]:null,doc:pdf?img:'',live:1}}
 async function loadEvents(){if(!window.ASA_DB||!ASA_DB.configured())return;
  try{const rows=await ASA_DB.select('events','select=id,title,association,category,description,event_date,start_time,end_time,venue,online_url,registration_url,image_url,status&status=eq.published&order=event_date.asc&limit=200');
   const X={};EVENTS.slice(0,EV_BUILTIN).forEach(e=>X[e.title]=e);
   /* The database now owns every event. The built-in copies only supply extras the table has no column for (programme, animation, extra photos) and are the fallback if the database is unreachable. */
-  EVENTS.length=0;(rows||[]).forEach(r=>{const m=mapEvent(r),x=X[r.title];if(x){if(x.programme)m.programme=x.programme;if(x.tagline)m.tagline=x.tagline;if(x.anim)m.anim=x.anim;if(x.pics)m.pics=x.pics;if(x.link&&r.registration_url===x.link){m.lt=x.lt}}EVENTS.push(m)});renderEv('All');document.querySelectorAll('#el .item').forEach(t=>t.classList.add('in'))}catch(e){/* keep built-in events */}}
+  EV_STATE='ready';EVENTS.length=0;(rows||[]).forEach(r=>{const m=mapEvent(r),x=X[r.title];if(x){if(x.programme)m.programme=x.programme;if(x.tagline)m.tagline=x.tagline;if(x.anim)m.anim=x.anim;if(x.pics)m.pics=x.pics;if(x.link&&r.registration_url===x.link){m.lt=x.lt}}EVENTS.push(m)});renderEv('All');refreshDetail()}catch(e){EV_STATE='ready';/* keep built-in events */}}
 function renderNews(rows){const box=$('#jn'),em=$('#jempty');if(!box)return;box.innerHTML='';
  (rows||[]).forEach(r=>{const u=x=>x&&/^https:\/\//.test(x)?x:'';const img=u(r.image_url);const d=r.published_at?new Date(r.published_at).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Nairobi'}):'';
   box.append(el('div',`<div><p class="note" style="margin:0">${esc(r.kind)}${d?' · '+d:''}</p><h3 style="margin:.2em 0">${esc(r.title)}</h3><p style="white-space:pre-line">${esc(r.body)}</p>${img&&!/\.pdf(\?|$)/i.test(img)?`<div class="pics"><img src="${img}" alt="" loading="lazy"></div>`:''}${img&&/\.pdf(\?|$)/i.test(img)?`<a class="btn o" href="${img}" target="_blank" rel="noopener noreferrer">Open attachment</a>`:''}</div>`,'item'));});

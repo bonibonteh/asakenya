@@ -117,3 +117,6 @@ Run `supabase/migrations/013_executive_workspace.sql` in the SQL Editor (after 0
 
 ## Meetings open to everyone (migration 014)
 Run `supabase/migrations/014_shared_meetings.sql` after 013. When an executive schedules a meeting they choose who can see it: "Executive team only" (default) or "Everyone with a dashboard login". Shared meetings show their title, category, date, time, venue and Join link, plus dashboard reminders, to every signed-in staff account. The agenda, attendance and documents always stay executive only. Visitors on the public site see nothing.
+
+## Posters on the public site
+No migration is needed. Posters uploaded in the dashboard are stored in the public `opportunity-files` bucket and their address is saved in `file_url` (opportunities) or `image_url` (events). The public Student Hub, Graduate Hub and Events pages now show the poster as the card cover (JPG, PNG or WebP). A PDF or a missing poster shows a designed fallback cover. Each card opens its own page: `#opportunity/<id>` or `#event/<id>`.

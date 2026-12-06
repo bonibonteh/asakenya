@@ -52,13 +52,7 @@
         : '<b>No opportunities published yet</b><p>Verified opportunities will appear here with deadlines and application links. Check back soon, or register your interest in alerts below.</p>', 'empty'));
       return;
     }
-    rows.forEach(function (o) {
-      var d = o.deadline ? Math.ceil((new Date(o.deadline) - new Date()) / 864e5) : null;
-      box.appendChild(mk('div',
-        '<div><h3>' + o.title + '</h3><p>' + [o.organisation, o.location].filter(Boolean).join(', ') + ' &middot; <span class="note">' + esc(o.category) + '</span></p><p>' + o.description + '</p>' +
-        (o.eligibility ? '<p><b>Eligibility:</b> ' + o.eligibility + '</p>' : '') + link(o.applyUrl, 'Apply') + link(o.download, 'Download') + '</div>' +
-        '<div>' + (d !== null && d >= 0 && d <= 14 ? '<span class="badge">Deadline approaching</span>' : '') + (o.deadline ? '<div class="note">Deadline: ' + esc(o.deadline) + '</div>' : '') + '</div>', 'item'));
-    });
+    box.insertAdjacentHTML('beforeend', window.ASA_CARDS.grid(rows.map(window.ASA_CARDS.oCard)));
   }
   $('#gq').oninput = function (e) { query = e.target.value.trim(); drawList(); };
   window.addEventListener('asa:opps', drawList);
