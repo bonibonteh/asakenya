@@ -410,8 +410,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
 select zz_rls_test.val('003 editor: reads published events only',
   $q$select count(*)::text from public.events where title like 'zz ev%'$q$, '2');
-select zz_rls_test.denied('003 editor: cannot create an event',
-  $q$insert into public.events (title, description, event_date, venue, created_by) values ('zz e','long enough text', current_date, 'v', '00000000-0000-4000-8000-0000000000a2')$q$, 'row-level security');
+select zz_rls_test.denied('003+007 editor: cannot publish an event directly',
+  $q$insert into public.events (title, description, event_date, venue, status, created_by) values ('zz e','long enough text', current_date, 'v', 'published', '00000000-0000-4000-8000-0000000000a2')$q$, 'row-level security');
 select zz_rls_test.rows('003 editor: cannot update an event (0 rows)',
   $q$update public.events set title = 'zz hacked' where title = 'zz ev published'$q$, 0);
 select zz_rls_test.rows('003 editor: cannot delete an announcement (0 rows)',
@@ -851,6 +851,57 @@ reset role;
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select zz_rls_test.denied('014 visitors cannot call shared_meetings', $q$select * from public.shared_meetings()$q$, 'permission denied');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- MIGRATION 015: university representative workspace
+-- ---------------------------------------------------------------------------
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select zz_rls_test.ok('015 admin assigns a second representative (ASA KU)', $q$select public.assign_executive('zz-outsider@example.invalid','University Representative','ASA KU')$q$);
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a2"}', true);
+select zz_rls_test.ok('015 rep submits a pending event with a poster, naming ANOTHER university', $q$insert into public.events (title, association, description, event_date, venue, status, image_url, created_by) values ('ZZ rep event','ASA KU','zz event description long', current_date+5, 'Hall', 'pending', 'https://example.invalid/p.png', '00000000-0000-4000-8000-0000000000a2')$q$);
+select zz_rls_test.val('015 the event was stamped with the rep''s own university', $q$select association from public.events where title='ZZ rep event'$q$, 'ASA TUK');
+select zz_rls_test.denied('015 a pending event needs a poster', $q$insert into public.events (title, association, description, event_date, venue, status, image_url, created_by) values ('ZZ no poster','ASA TUK','zz event description long', current_date+5, 'Hall', 'pending', null, '00000000-0000-4000-8000-0000000000a2')$q$, 'poster');
+select zz_rls_test.ok('015 a draft event can be saved without a poster', $q$insert into public.events (title, association, description, event_date, venue, status, image_url, created_by) values ('ZZ rep draft','ASA TUK','zz event description long', current_date+5, 'Hall', 'draft', null, '00000000-0000-4000-8000-0000000000a2')$q$);
+select zz_rls_test.denied('015 rep cannot publish', $q$insert into public.events (title, association, description, event_date, venue, status, image_url, created_by) values ('ZZ rep pub','ASA TUK','zz event description long', current_date+5, 'Hall', 'published', 'https://example.invalid/p.png', '00000000-0000-4000-8000-0000000000a2')$q$, 'row-level security');
+select zz_rls_test.val('015 rep cannot move an own event to another university', $q$with u as (update public.events set association='ASA KU' where title='ZZ rep event' returning association) select association from u$q$, 'ASA TUK');
+select zz_rls_test.ok('015 rep submits a pending opportunity', $q$insert into public.opportunities (title, organisation, category, description, status, created_by) values ('ZZ rep opp','ZZ Org','Workshops','zz description long enough','pending','00000000-0000-4000-8000-0000000000a2')$q$);
+select zz_rls_test.val('015 the opportunity is stamped with the rep''s university', $q$select university from public.opportunities where title='ZZ rep opp'$q$, 'ASA TUK');
+select zz_rls_test.ok('015 rep uploads a photo for own university (pending)', $q$insert into public.gallery_photos (chapter, category, caption, file_url, created_by, status) values ('ASA TUK','Workshop','zz','https://example.invalid/g.jpg','00000000-0000-4000-8000-0000000000a2','pending')$q$);
+select zz_rls_test.denied('015 rep cannot upload for another university', $q$insert into public.gallery_photos (chapter, category, caption, file_url, created_by, status) values ('ASA KU','Workshop','zz','https://example.invalid/g.jpg','00000000-0000-4000-8000-0000000000a2','pending')$q$, 'row-level security');
+select zz_rls_test.ok('015 rep trying to insert an already-approved photo', $q$insert into public.gallery_photos (chapter, category, caption, file_url, created_by, status) values ('ASA TUK','Workshop','zz','https://example.invalid/g.jpg','00000000-0000-4000-8000-0000000000a2','approved')$q$);
+select zz_rls_test.val('015 ...is stored as pending, never approved', $q$select count(*)::text from public.gallery_photos where status='approved'$q$, '0');
+select zz_rls_test.val('015 rep cannot approve own photo by update', $q$with u as (update public.gallery_photos set status='approved' returning 1) select count(*)::text from u$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a4"}', true);
+select zz_rls_test.val('015 another university rep sees none of ASA TUK''s events', $q$select count(*)::text from public.events where title like 'ZZ rep%'$q$, '0');
+select zz_rls_test.val('015 another university rep cannot edit them', $q$with u as (update public.events set title='hacked' where title like 'ZZ rep%' returning 1) select count(*)::text from u$q$, '0');
+select zz_rls_test.val('015 another university rep cannot see or delete their photo', $q$with d as (delete from public.gallery_photos where caption='zz' returning 1) select count(*)::text from d$q$, '0');
+select zz_rls_test.denied('015 other rep cannot read their reports table rows for another chapter write', $q$insert into public.chapter_reports (chapter, report_month, summary, submitted_by) values ('ASA TUK', date_trunc('month', current_date)::date, 'zz summary text long', '00000000-0000-4000-8000-0000000000a4')$q$, 'row-level security');
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select zz_rls_test.val('015 visitors see no pending photos', $q$select count(*)::text from public.gallery_photos$q$, '0');
+select zz_rls_test.val('015 visitors cannot see the pending event or opportunity', $q$select (select count(*) from public.events where title like 'ZZ rep%')+(select count(*) from public.opportunities where title='ZZ rep opp')||''$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000000a1"}', true);
+select zz_rls_test.val('015 admin sees the rep''s pending event in the review queue', $q$select count(*)::text from public.events where title='ZZ rep event' and status='pending'$q$, '1');
+select zz_rls_test.val('015 admin approves the photos', $q$with u as (update public.gallery_photos set status='approved' where caption='zz' returning 1) select count(*)::text from u$q$, '2');
+select zz_rls_test.val('015 admin publishes the event', $q$with u as (update public.events set status='published' where title='ZZ rep event' returning 1) select count(*)::text from u$q$, '1');
+select zz_rls_test.val('015 admin publishes the opportunity', $q$with u as (update public.opportunities set status='published' where title='ZZ rep opp' returning 1) select count(*)::text from u$q$, '1');
+reset role;
+set local role anon;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select zz_rls_test.val('015 visitors now see the approved photos', $q$select count(*)::text from public.gallery_photos$q$, '2');
+select zz_rls_test.val('015 visitors now see the event with its university', $q$select association from public.events where title='ZZ rep event'$q$, 'ASA TUK');
+select zz_rls_test.val('015 visitors see the opportunity with its university', $q$select university from public.opportunities where title='ZZ rep opp'$q$, 'ASA TUK');
+select zz_rls_test.denied('015 visitors cannot read who uploaded a photo', $q$select created_by from public.gallery_photos$q$, 'permission denied');
 reset role;
 
 -- ---------------------------------------------------------------------------

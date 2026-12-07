@@ -83,7 +83,8 @@ const oLink=(u,t)=>u&&/^https:\/\//.test(u)?`<a href="${u}" target="_blank" rel=
 const esc=x=>x==null?'':String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 window.ASA_ESC=esc;window.ASA_OPP_STATE=()=>OPP_STATE;
 let q='';
-function renderOpps(){const l=OPPS.filter(o=>o.status=='approved'&&(cat=='All'||o.category==cat)&&(!q||(o.title+' '+o.description+' '+o.organisation).toLowerCase().includes(q)));const box=$('#ol');box.innerHTML='';$('#hh').textContent=cat=='All'?'All opportunities':cat;
+let ouni='All',owhen='All';
+function renderOpps(){const l=OPPS.filter(o=>o.status=='approved'&&(cat=='All'||o.category==cat)&&(ouni=='All'||o.university==ouni)&&(owhen=='All'||(o.deadline&&(d=>d>=0&&(owhen=='Open'||d<=14))(Math.ceil((new Date(o.deadline+'T23:59:59')-new Date())/864e5))))&&(!q||(o.title+' '+o.description+' '+o.organisation).toLowerCase().includes(q)));const box=$('#ol');box.innerHTML='';$('#hh').textContent=cat=='All'?'All opportunities':cat;
  document.querySelectorAll('#ht button.tile').forEach(t=>t.setAttribute('aria-pressed',t.dataset.c==cat));
  if(!l.length&&OPP_STATE!='ready'&&OPP_STATE!='off'){box.append(el('div',OPP_STATE=='loading'?`<b>Loading opportunities...</b>`:`<b>Opportunities could not be loaded right now</b><p>Please check your connection and refresh the page.</p>`,'empty'));return}
  if(!l.length){box.append(el('div',`<b>${q?'No matches for "'+q.replace(/</g,'&lt;')+'"':'No '+(cat=='All'?'opportunities':cat.toLowerCase())+' published yet'}</b><p>Verified opportunities will appear here with deadlines and application links. Know of one? Submit it for review.</p>`,'empty'));return}
@@ -91,7 +92,9 @@ function renderOpps(){const l=OPPS.filter(o=>o.status=='approved'&&(cat=='All'||
 function mkTiles(box){HUB.forEach((h,i)=>{const res=h[0]=='Resources',n=OPPS.filter(o=>o.status=='approved'&&o.category==h[0]).length;
  const state=res?'library':n?'open':'empty';
  const t=el('a',`<i>S-${String(i+1).padStart(2,'0')}</i><b>${h[0]}</b><span>${h[1]}</span><em class="tile-status ${state}">${res?'Open the library':n?n+' open':'None listed yet'}</em>`,'tile');t.href=res?'#resources':'#hub/'+slug(h[0]);t.dataset.c=h[0];t.style.transitionDelay=i*45+'ms';box.append(t)})}
-mkTiles($('#ht'),0);mkTiles($('#hp'),1);renderOpps();$('#hq').oninput=e=>{q=e.target.value.trim().toLowerCase();renderOpps()};
+mkTiles($('#ht'),0);mkTiles($('#hp'),1);
+{const f=el('div','<label>University<select id="ofu"><option>All</option>'+['ASA TUK','ASA KU','ASA JKUAT','ASA UoN','ASA TUM'].map(x=>`<option>${x}</option>`).join('')+'</select></label><label>Deadline<select id="ofw"><option value="All">Any time</option><option value="Open">Still open</option><option value="Soon">Closing within 14 days</option></select></label>','pf');f.setAttribute('role','group');f.setAttribute('aria-label','Filter opportunities');$('#hh').before(f);$('#ofu').onchange=e=>{ouni=e.target.value;renderOpps()};$('#ofw').onchange=e=>{owhen=e.target.value=='Soon'?'Soon':e.target.value;renderOpps()}}
+renderOpps();$('#hq').oninput=e=>{q=e.target.value.trim().toLowerCase();renderOpps()};
 const tio=new IntersectionObserver((en,o)=>en.forEach(x=>{if(x.isIntersecting){x.target.classList.add('in');o.unobserve(x.target)}}),{threshold:.1});document.querySelectorAll('.tile').forEach(t=>tio.observe(t));
 function chips(id,arr,cb,all){const b=$(id);['All',...arr].forEach((c,i)=>{const x=el('button',c,'chip');x.type='button';x.setAttribute('aria-pressed',i==0);x.onclick=()=>{b.querySelectorAll('.chip').forEach(y=>y.setAttribute('aria-pressed',y==x));cb(c)};b.append(x)})}
 
@@ -109,13 +112,16 @@ function armLau(b){b.querySelectorAll('.lau').forEach(x=>{if(matchMedia('(prefer
  let t,vis=false;const run=()=>{if(!x.isConnected)return;x.classList.add('rs');x.classList.remove('go');void x.offsetWidth;x.classList.remove('rs');x.classList.add('go');t=setTimeout(run,9500)};
  new IntersectionObserver(en=>{const on=en[0].isIntersecting;if(on&&!vis){vis=true;run()}else if(!on&&vis){vis=false;clearTimeout(t)}},{threshold:.4}).observe(x)})}
 function progHtml(e){return `<div class="pgm"><h4>Launch programme</h4>${e.tagline?`<p class="note">${e.tagline}</p>`:''}<ol>${e.programme.map(([t,w])=>`<li><time>${t}</time><span>${w}</span></li>`).join('')}</ol></div>`}
-function renderEv(a){const b=$('#el');b.innerHTML='';const now=new Date(new Date().toDateString());
- const l=EVENTS.filter(e=>e.status=='approved'&&(a=='All'||e.association==a)).sort((x,y)=>new Date(x.date)-new Date(y.date));
- const up=l.filter(e=>new Date(e.date)>=now),pa=l.filter(e=>new Date(e.date)<now).reverse();
+let evCat='All',evWhen='All',evA='All';
+function renderEv(a){if(a!==undefined)evA=a;a=evA;const b=$('#el');b.innerHTML='';const now=new Date(new Date().toDateString());
+ const l=EVENTS.filter(e=>e.status=='approved'&&(a=='All'||e.association==a)&&(evCat=='All'||e.category==evCat)).sort((x,y)=>new Date(x.date)-new Date(y.date));
+ const up=evWhen=='Past'?[]:l.filter(e=>new Date(e.date)>=now),pa=evWhen=='Upcoming'?[]:l.filter(e=>new Date(e.date)<now).reverse();
  const sect=(t,arr,past,cls)=>{const h=el('h3',t);if(cls)h.style.marginTop='40px';b.append(h);b.insertAdjacentHTML('beforeend',ASA_CARDS.grid(arr.map(e=>ASA_CARDS.eCard(e,past))))};
- if(!up.length){b.append(el('h3','Upcoming'));b.append(el('div',`<b>No upcoming events listed${a!='All'?' for '+a:''} yet</b><p>Check back soon, or submit an event.</p>`,'empty'))}else sect('Upcoming',up,0);
+ if(!up.length&&evWhen!='Past'){b.append(el('h3','Upcoming'));b.append(el('div',`<b>No upcoming events listed${a!='All'?' for '+a:''} yet</b><p>Check back soon, or submit an event.</p>`,'empty'))}else sect('Upcoming',up,0);
  if(pa.length)sect('Past events',pa,1,1)}
-chips('#ec',['ASA Kenya',...ASSOCIATIONS.filter(a=>!a.nm).map(a=>a.short)],renderEv);renderEv('All');
+chips('#ec',['ASA Kenya',...ASSOCIATIONS.filter(a=>!a.nm).map(a=>a.short)],renderEv);
+{const f=el('div','<label>Category<select id="efc"><option>All</option>'+['Conference','Workshop','Competition','Site visit','Exhibition','Talk','Networking','Other'].map(x=>`<option>${x}</option>`).join('')+'</select></label><label>Date<select id="efw"><option>All</option><option>Upcoming</option><option>Past</option></select></label>','pf');f.setAttribute('role','group');f.setAttribute('aria-label','Filter events');$('#ec').after(f);$('#efc').onchange=e=>{evCat=e.target.value;renderEv()};$('#efw').onchange=e=>{evWhen=e.target.value;renderEv()}}
+renderEv('All');
 $('#cal').innerHTML=CAL.map(c=>`<span class="chip" style="cursor:default">${c}: date to be confirmed</span>`).join('');
 $('#ap').innerHTML=APPROACH.map(([h,l])=>`<div class="cell"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
 $('#bn').innerHTML=BENEFITS.map(([h,l])=>`<div class="cell"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
@@ -264,7 +270,7 @@ if(typeof Lenis!=='undefined'&&!RM){try{new Lenis({autoRaf:true,lerp:.09})}catch
 /* LIVE OPPORTUNITIES (Supabase). Published, non-expired rows only; the database enforces that.
    All database text is escaped here once, so the renderers above can safely build HTML from it. */
 window.ASA_ALL=[];
-function mapOpp(r){const u=x=>x&&/^https:\/\//.test(x)?x:'';return{id:r.id,title:esc(r.title),organisation:esc(r.organisation),category:r.category,description:esc(r.description),location:esc(r.location),applyUrl:u(r.apply_url),download:u(r.file_url),deadline:r.deadline||'',eligibility:esc(r.eligibility),audience:r.audience,status:'approved'}}
+function mapOpp(r){const u=x=>x&&/^https:\/\//.test(x)?x:'';return{id:r.id,title:esc(r.title),organisation:esc(r.organisation),category:r.category,description:esc(r.description),location:esc(r.location),applyUrl:u(r.apply_url),download:u(r.file_url),deadline:r.deadline||'',eligibility:esc(r.eligibility),audience:r.audience,university:esc(r.university),status:'approved'}}
 function redrawOpps(){OPPS.length=0;ASA_ALL.filter(o=>o.audience!='graduates').forEach(o=>OPPS.push(o));
  ['#ht','#hp'].forEach(id=>{const b=$(id);if(b){b.innerHTML='';mkTiles(b)}});document.querySelectorAll('.tile').forEach(t=>t.classList.add('in'));
  renderOpps();const m=location.hash.slice(1).split('/');if(m[1]&&DIR[m[0]]&&m[0]=='hub'&&DIR.hub.items.some(i=>slug(i[0])==m[1]))renderCat(m[0],m[1]);
@@ -298,4 +304,5 @@ function renderNews(rows){const box=$('#jn'),em=$('#jempty');if(!box)return;box.
  box.querySelectorAll('.item').forEach(t=>t.classList.add('in'));if(em)em.hidden=!!(rows&&rows.length)}
 async function loadNews(){if(!window.ASA_DB||!ASA_DB.configured())return;
  try{renderNews(await ASA_DB.select('announcements','select=id,title,kind,body,image_url,published_at&status=eq.published&order=published_at.desc&limit=50'))}catch(e){/* keep the empty state */}}
-loadEvents();loadNews();
+async function loadGallery(){const box=$('#gal');if(!box||!window.ASA_DB||!ASA_DB.configured())return;try{const rows=await ASA_DB.select('gallery_photos','select=id,chapter,category,caption,file_url&status=eq.approved&order=published_at.desc&limit=60');const w=$('#galw');if(!rows||!rows.length){if(w)w.hidden=true;return}box.innerHTML=rows.filter(r=>/^https:\/\//.test(r.file_url)).map(r=>`<figure><img src="${esc(r.file_url)}" alt="${esc(r.caption||r.category)}, ${esc(r.chapter)}" loading="lazy"><figcaption>${esc(r.chapter)} · ${esc(r.category)}${r.caption?' · '+esc(r.caption):''}</figcaption></figure>`).join('');if(w)w.hidden=false}catch(e){}}
+loadEvents();loadNews();loadGallery();

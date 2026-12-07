@@ -120,3 +120,6 @@ Run `supabase/migrations/014_shared_meetings.sql` after 013. When an executive s
 
 ## Posters on the public site
 No migration is needed. Posters uploaded in the dashboard are stored in the public `opportunity-files` bucket and their address is saved in `file_url` (opportunities) or `image_url` (events). The public Student Hub, Graduate Hub and Events pages now show the poster as the card cover (JPG, PNG or WebP). A PDF or a missing poster shows a designed fallback cover. Each card opens its own page: `#opportunity/<id>` or `#event/<id>`.
+
+## University Representative workspace (migration 015)
+Run `supabase/migrations/015_university_workspace.sql` after 013 and 014 (already applied to the live project). University Representatives (position set by an administrator) get a University workspace: overview, events, opportunities, reports, gallery, submission history and content performance. Events and opportunities reuse the existing tables and approval flow; the database stamps them with the representative's own university. Only administrators approve. Approved items appear on the public Events and Student Hub pages, and approved photos in the Journal gallery. Reports stay private to the executive.

@@ -40,20 +40,28 @@
   function oPoster(o) { return isImg(o.download) ? o.download : ''; }
   function ePoster(e) { return e.pics && e.pics[0] && e.pics[0][0] ? e.pics[0][0] : ''; }
 
+  var IC = {
+    cal: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4m6-4v4"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+    uni: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 12v5c3 2.5 7 2.5 10 0v-5"/></svg>'
+  };
+  function meta(icon, text) { return text ? '<li>' + IC[icon] + '<span>' + text + '</span></li>' : ''; }
+  /* one card design for national and university events and opportunities; the whole card is the link */
+  function card(o) {
+    return '<article class="pc' + (o.past ? ' past' : '') + '"><div class="pc-cover">' + cover(o.poster, o.title, o.label) +
+      '<span class="pc-badge on">' + o.category + '</span>' + (o.flag ? '<span class="pc-flag ' + (o.flagCls || '') + '">' + o.flag + '</span>' : '') + '</div>' +
+      '<div class="pc-b"><h3><a class="pc-link" href="' + o.url + '">' + o.title + '</a></h3><ul class="pc-meta">' + meta('uni', o.org) + meta('cal', o.when) + meta('pin', o.where) + '</ul>' +
+      '<p class="pc-d">' + plain(o.description) + '</p><span class="pc-cta">' + o.cta + '<span aria-hidden="true"> &rarr;</span></span></div></article>';
+  }
   function oCard(o) {
     var d = daysLeft(o.deadline), url = '#opportunity/' + encodeURIComponent(o.id);
-    return '<article class="pc"><a class="pc-cover" href="' + url + '" tabindex="-1" aria-hidden="true">' + cover(oPoster(o), o.title, o.category) + '</a>' +
-      '<div class="pc-b"><span class="pc-badge">' + o.category + '</span>' + (d !== null && d >= 0 && d <= 14 ? '<span class="pc-flag">Closing soon</span>' : '') +
-      '<h3><a href="' + url + '">' + o.title + '</a></h3><p class="pc-org">' + [o.organisation, o.location].filter(Boolean).join(' · ') + '</p>' +
-      (o.deadline ? '<p class="pc-meta">' + (d !== null && d < 0 ? 'Closed ' : 'Deadline: ') + fmtDeadline(o.deadline) + '</p>' : '') +
-      '<p class="pc-d">' + plain(o.description) + '</p><a class="pc-cta" href="' + url + '">Explore opportunity<span aria-hidden="true"> &rarr;</span></a></div></article>';
+    return card({ url: url, poster: oPoster(o), title: o.title, label: o.category, category: o.category, org: o.university || o.organisation, where: o.location,
+      when: o.deadline ? (d !== null && d < 0 ? 'Closed ' : 'Deadline ') + fmtDeadline(o.deadline) : '', description: o.description, cta: 'View opportunity',
+      flag: d !== null && d >= 0 && d <= 14 ? 'Closing soon' : '' });
   }
   function eCard(e, past) {
-    var url = '#event/' + encodeURIComponent(e.id);
-    return '<article class="pc' + (past ? ' past' : '') + '"><a class="pc-cover" href="' + url + '" tabindex="-1" aria-hidden="true">' + cover(ePoster(e), e.title, e.category || e.association) + '</a>' +
-      '<div class="pc-b"><span class="pc-badge">' + (e.category || 'Event') + '</span><span class="pc-badge alt">' + e.association + '</span>' + (past ? '<span class="pc-flag mut">Past event</span>' : '') +
-      '<h3><a href="' + url + '">' + e.title + '</a></h3><p class="pc-org">' + e.association + '</p><p class="pc-meta">' + e.show + (e.location ? ' · ' + e.location : '') + '</p>' +
-      '<p class="pc-d">' + plain(e.description) + '</p><a class="pc-cta" href="' + url + '">View details<span aria-hidden="true"> &rarr;</span></a></div></article>';
+    return card({ url: '#event/' + encodeURIComponent(e.id), poster: ePoster(e), title: e.title, label: e.category || e.association, category: e.category || 'Event', org: e.association,
+      when: e.show, where: e.location, description: e.description, cta: 'Explore event', past: past, flag: past ? 'Past event' : '', flagCls: past ? 'mut' : '' });
   }
   function grid(cards) { return '<div class="pgrid">' + cards.join('') + '</div>'; }
 
@@ -67,7 +75,7 @@
     return '<div class="wrap dt"><p class="note"><a href="' + back + '">&larr; ' + (back === '#hub' ? 'Student Hub' : 'Graduate Hub') + '</a> / ' + o.category + '</p>' +
       '<div class="dt-grid">' + fullPoster(poster, o.title, o.category) + '<div class="dt-main"><span class="pc-badge">' + o.category + '</span>' + (d !== null && d >= 0 && d <= 14 ? '<span class="pc-flag">Closing soon</span>' : '') +
       '<h2>' + o.title + '</h2><p class="pc-org">' + [o.organisation, o.location].filter(Boolean).join(' · ') + '</p>' +
-      '<dl class="dt-facts">' + dl('Organiser', o.organisation) + dl('Location', o.location) + dl('Application deadline', o.deadline ? fmtDeadline(o.deadline) + (d !== null && d < 0 ? ' (closed)' : d === 0 ? ' (today)' : d !== null && d <= 14 ? ' (' + d + ' day' + (d === 1 ? '' : 's') + ' left)' : '') : '') + '</dl>' +
+      '<dl class="dt-facts">' + dl('Organiser', o.organisation) + dl('University', o.university) + dl('Location', o.location) + dl('Application deadline', o.deadline ? fmtDeadline(o.deadline) + (d !== null && d < 0 ? ' (closed)' : d === 0 ? ' (today)' : d !== null && d <= 14 ? ' (' + d + ' day' + (d === 1 ? '' : 's') + ' left)' : '') : '') + '</dl>' +
       '<h3>About this opportunity</h3><p class="dt-text">' + String(o.description || '').replace(/\n/g, '<br>') + '</p>' +
       (o.eligibility ? '<h3>Eligibility</h3><p class="dt-text">' + String(o.eligibility).replace(/\n/g, '<br>') + '</p>' : '') +
       '<h3>How to apply</h3>' + (o.applyUrl ? '<p class="dt-text">Apply through the official link below before the deadline.</p>' : '<p class="dt-text">No application link was provided. Use the poster or attached document for the details.</p>') +

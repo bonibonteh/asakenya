@@ -105,6 +105,8 @@
   function nav(active) {
     var b = [['home', 'Overview'], ['list', 'Opportunities'], ['new', 'Add opportunity'], ['profile', 'My profile'], ['customize', 'Customize dashboard']];
     if (isExec()) b.push(['meetings', 'Meetings'], ['tasks', 'Tasks'], ['docs', 'Documents'], ['reports', 'Chapter reports']); else b.push(['meetings', 'Meetings']);
+    if (S.exec && S.exec.position === 'University Representative') b.splice(1, 0, ['uni', 'University workspace']);
+    if (isAdmin()) b.push(['gallery', 'Photo review']);
     if (isAdmin()) b.push(['exec', 'Executive team']);
     if (isAdmin()) b.push(['access', 'Access requests']);
     if (isAdmin()) b.push(['subs', 'Student submissions']); b.push(['events', 'Events']); if (isAdmin()) b.push(['news', 'Announcements'], ['people', 'Sign-ups and portfolios'], ['staff', 'Staff and roles']);
@@ -114,6 +116,7 @@
   function bindNav() { app.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { go(b.dataset.v); }; }); }
   function go(v, arg) {
     say('');
+    if (v === 'uni' || v === 'gallery') { if (v === 'gallery' && !isAdmin()) return viewHome(); if (v === 'uni' && !(S.exec && S.exec.position === 'University Representative')) return viewHome(); return window.ASA_UNI.view(v); }
     if (v === 'home') return viewHome(); if (v === 'list') return viewList(); if (v === 'new') return viewForm(null); if (v === 'edit') return viewForm(arg);
     if (v === 'profile') return viewProfile(); if (v === 'customize') return viewCustomize();
     if (v === 'people') return viewPeople('interest'); if (v === 'events' || v === 'news') return viewContent(v);
@@ -249,6 +252,7 @@
     drawList();
   }
   function counts() { var c = { all: S.rows.length }; STATUS.forEach(function (s) { c[s] = S.rows.filter(function (r) { return r.status === s; }).length; }); return c; }
+  function repChapter() { return S.exec && S.exec.position === 'University Representative' ? S.exec.chapter : ''; }
   function canEdit(r) { return isAdmin() || (r.created_by === S.session.user.id && (r.status === 'draft' || r.status === 'pending')); }
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   var SORTS = [['updated', 'Recently updated'], ['newest', 'Newest first'], ['deadline', 'Deadline, soonest first'], ['title', 'Title A-Z']];
@@ -649,7 +653,8 @@
     var user = S.session && S.session.user || {}, meta = user.user_metadata || {};
     var displayName = (meta.full_name || meta.name || S.profileName || (user.email || '').split('@')[0] || 'there').trim();
     var xd = isExec() ? await window.ASA_EX.loadDashboard() : { meetings: await window.ASA_EX.loadShared(), tasks: [], docs: [], reports: [], initiatives: [], attendance: [], ready: true };
-    var ctx = { DB: DB, api: api, go: go, userId: user.id, meta: meta, displayName: displayName, position: S.exec ? S.exec.position : (meta.position || ''), chapter: S.exec ? (S.exec.chapter || '') : (meta.chapter || ''), isExec: isExec() && !!xd && xd.ready, xd: xd, isAdmin: isAdmin(), today: today(), addDays: addDays, fmtDate: fmtDate, fmtTime: fmtTime,
+    var gp = isAdmin() && window.ASA_UNI ? await window.ASA_UNI.pendingPhotos() : 0;
+    var ctx = { gp: gp, DB: DB, api: api, go: go, userId: user.id, meta: meta, displayName: displayName, position: S.exec ? S.exec.position : (meta.position || ''), chapter: S.exec ? (S.exec.chapter || '') : (meta.chapter || ''), isExec: isExec() && !!xd && xd.ready, xd: xd, isAdmin: isAdmin(), today: today(), addDays: addDays, fmtDate: fmtDate, fmtTime: fmtTime,
       todayLong: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), rows: S.rows, counts: counts(), ev: ev, an: an, ss: ss, pf: pf, gi: gi, al: al };
     try { await W.load(ctx); } catch (e) { if (e && e.handled) return; }
     app.innerHTML = nav('home') + W.html(ctx); bindNav(); W.mount(app.querySelector('.ws'), ctx);
@@ -772,11 +777,11 @@
     if (o.publish) { var pub = mk('<button class="btn" type="button">Confirm: publish to the website</button>'); pub.onclick = function () { pub.disabled = true; Promise.resolve(o.publish(pub)).catch(function () { pub.disabled = false; }); }; box.appendChild(pub); }
   }
   function contentForm(key, r, pre) {
-    var cfg = CT[key], isNew = !r, d = r || Object.assign({ association: 'ASA Kenya', category: EVENT_CATEGORIES[0], kind: 'Announcement', status: 'draft' }, pre || {});
+    var cfg = CT[key], isNew = !r, d = r || Object.assign({ association: repChapter() || 'ASA Kenya', category: EVENT_CATEGORIES[0], kind: 'Announcement', status: 'draft' }, pre || {});
     var inner = cfg.fields.map(function (f) {
       var v = d[f.k] == null ? '' : String(d[f.k]); if (f.type === 'time') v = v.slice(0, 5);
       var ctl = f.type === 'textarea' ? '<textarea name="' + f.k + '" rows="7" maxlength="' + f.max + '">' + esc(v) + '</textarea>'
-        : f.type === 'select' ? '<select name="' + f.k + '">' + f.opts.map(function (o) { return '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'
+        : f.type === 'select' ? '<select name="' + f.k + '">' + (f.k === 'association' && repChapter() ? [repChapter()] : f.opts).map(function (o) { return '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'
         : '<input name="' + f.k + '" type="' + (f.type === 'url' ? 'url' : f.type) + '" value="' + esc(v) + '"' + (f.max ? ' maxlength="' + f.max + '"' : '') + (f.type === 'url' ? ' placeholder="https://"' : '') + '>';
       return '<label>' + f.label + ctl + (f.help ? '<small>' + f.help + '</small>' : '') + '</label>';
     }).join('');
@@ -800,6 +805,7 @@
       } else if (v.body.length < 10) return 'The text needs at least 10 characters.';
       if (v.image_url && !https.test(v.image_url)) return 'The image link must start with https://';
       var file = f.elements.file.files[0];
+      if (key === 'events' && repChapter() && !file && !v.image_url) return 'A poster or image is required for university events.';
       if (file) { if (!TYPES[file.type]) return 'Only JPG, PNG, WebP or PDF files can be uploaded.'; if (file.size > MAX) return 'That file is larger than 25 MB.'; }
       return '';
     }

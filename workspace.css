@@ -113,3 +113,6 @@ body[data-mode=dark] .hero{background:linear-gradient(120deg,#1f2a24,#1d2124 65%
 @media(max-width:900px){.tkboard{grid-template-columns:1fr}.mtc{grid-template-columns:1fr}.mtd{min-height:0;grid-auto-flow:column;gap:8px;justify-content:start;padding:8px 14px}}
 body[data-mode=dark] .mtc,body[data-mode=dark] .tkc,body[data-mode=dark] .dcc,body[data-mode=dark] .inc,body[data-mode=dark] .chp{background:#1d2124;border-color:#2f353a}body[data-mode=dark] .tkcol{background:rgba(255,255,255,.04)}body[data-mode=dark] .tg{border-color:#3a4147}
 .mtb .lnk,.dcc .lnk{background:none;border:0;padding:2px;font:700 .85rem system-ui;color:#176638;cursor:pointer;text-decoration:underline}
+/* University workspace */
+.tiles2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.tile2{background:#fff;border:1px solid rgba(10,46,26,.14);border-radius:12px;padding:16px}.tile2 b{display:block;font:800 1.8rem var(--d,inherit)}.tile2 span{font-size:.85rem;color:#4F5F54}.tile2.hot{border-color:#c1121f}.tile2.hot b{color:#c1121f}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.gal figure{margin:0;border:1px solid rgba(10,46,26,.14);border-radius:10px;overflow:hidden;background:#fff}.gal img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.gal figcaption{padding:8px 10px;font-size:.8rem}

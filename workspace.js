@@ -72,6 +72,8 @@
     if (c.isAdmin) {
       if (ssp) out.push([ssp + ' student submission' + (ssp === 1 ? '' : 's') + ' awaiting review', 'subs']);
       if (op) out.push([op + ' opportunit' + (op === 1 ? 'y' : 'ies') + ' awaiting approval', 'list']);
+      var evp = (c.ev || []).filter(function (e) { return e.status === 'pending'; }).length; if (evp) out.push([evp + ' event' + (evp === 1 ? '' : 's') + ' awaiting approval', 'events']);
+      if (c.gp) out.push([c.gp + ' photo' + (c.gp === 1 ? '' : 's') + ' awaiting review', 'gallery']);
       if (pf) out.push([pf + ' portfolio' + (pf === 1 ? '' : 's') + ' to review', 'people']);
     } else {
       var mine = c.rows.filter(function (r) { return r.status === 'draft'; }).length;
