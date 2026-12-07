@@ -104,7 +104,7 @@
   /* ---------------- routing between views ---------------- */
   function nav(active) {
     var b = [['home', 'Overview'], ['list', 'Opportunities'], ['new', 'Add opportunity'], ['profile', 'My profile'], ['customize', 'Customize dashboard']];
-    if (isExec()) b.push(['meetings', 'Meetings'], ['tasks', 'Tasks'], ['docs', 'Documents'], ['reports', 'Chapter reports']); else b.push(['meetings', 'Meetings']);
+    if (isExec()) b.push(['meetings', 'Meetings'], ['tasks', 'Tasks'], ['docs', 'Documents'], ['reports', 'University reports']); else b.push(['meetings', 'Meetings']);
     if (S.exec && S.exec.position === 'University Representative') b.splice(1, 0, ['uni', 'University workspace']);
     if (isAdmin()) b.push(['gallery', 'Photo review']);
     if (isAdmin()) b.push(['exec', 'Executive team']);
@@ -188,7 +188,7 @@
       '<label>Full name<input name="full_name" maxlength="120" autocomplete="name" value="' + esc(profile.full_name) + '" placeholder="Your full name" required></label>' +
       '<label>Profile photo<input name="avatar_file" type="file" accept="image/jpeg,image/png,image/webp"><small>Choose a JPG, PNG or WebP image from your device (up to 10 MB). Leave empty to keep your current photo.</small></label>' +
       '<label>Position<select name="position"><option value="">Member / not listed</option>' + window.ASA_WS.POSITIONS.filter(function (x) { return x !== 'Member'; }).map(function (x) { return '<option' + (x === profile.position ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select><small>Changes how your workspace looks. It does not give or change access.</small></label>' +
-      '<label>University chapter<select name="chapter"><option value="">None</option>' + Object.keys(window.ASA_WS.CHAPTERS).map(function (x) { return '<option' + (x === profile.chapter ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select><small>Used for University Representatives to show campus activity.</small></label>' +
+      '<label>University<select name="chapter"><option value="">None</option>' + Object.keys(window.ASA_WS.CHAPTERS).map(function (x) { return '<option' + (x === profile.chapter ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select><small>Used for University Representatives to show campus activity.</small></label>' +
       '<label>University / institution<input name="university" maxlength="160" value="' + esc(profile.university) + '" placeholder="Your university or institution"></label>' +
       '<label>Course / programme<input name="course" maxlength="160" value="' + esc(profile.course) + '" placeholder="Architecture, Interior Design, etc."></label>' +
       '<label>Year of study / graduation year<input name="study_year" maxlength="20" value="' + esc(profile.study_year) + '" placeholder="e.g. Year 3 or 2025"></label>' +

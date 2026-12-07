@@ -15,14 +15,14 @@
     'PR Officer': { head: 'Tell the ASAKenya story.', sub: 'Partnerships, press and public communication.', actions: ['news', 'new', 'events', 'profile'], order: ['news', 'opps', 'events', 'stats', 'timeline', 'quick', 'notes', 'deadlines', 'calendar', 'attention', 'progress', 'analytics'] },
     'Social Media Strategist': { head: 'Make the work worth sharing.', sub: 'Your content pipeline: events, opportunities and announcements to promote.', actions: ['news', 'events', 'new', 'profile'], order: ['events', 'opps', 'news', 'calendar', 'quick', 'notes', 'timeline', 'stats', 'deadlines', 'attention', 'progress', 'analytics'] },
     'Events Organizer': { head: 'Bring people together.', sub: 'Events, logistics and the calendar.', actions: ['events', 'new', 'list', 'profile'], order: ['events', 'calendar', 'deadlines', 'quick', 'notes', 'timeline', 'stats', 'news', 'attention', 'progress', 'opps', 'analytics'] },
-    'University Representative': { head: 'Your campus, your chapter.', sub: 'Campus activities, opportunities and student engagement.', actions: ['new', 'events', 'list', 'profile'], order: ['chapter', 'events', 'opps', 'stats', 'calendar', 'deadlines', 'quick', 'notes', 'news', 'timeline', 'progress', 'attention', 'analytics'] },
+    'University Representative': { head: 'Your campus, your university.', sub: 'Campus activities, opportunities and student engagement.', actions: ['new', 'events', 'list', 'profile'], order: ['chapter', 'events', 'opps', 'stats', 'calendar', 'deadlines', 'quick', 'notes', 'news', 'timeline', 'progress', 'attention', 'analytics'] },
     'Member': { head: 'Build something that lasts.', sub: 'Your ideas, connections and next opportunities start here.', actions: ['new', 'list', 'events', 'profile'], order: ['stats', 'opps', 'events', 'deadlines', 'calendar', 'notes', 'quick', 'news', 'timeline', 'progress', 'attention', 'analytics'] }
   };
   W.POSITIONS = Object.keys(POSITIONS);
   W.CHAPTERS = { 'ASA TUK': 'logo-tuk.png', 'ASA KU': 'logo-ku.png', 'ASA JKUAT': 'logo-jkuat.png', 'ASA UoN': 'logo-uon.png', 'ASA TUM': 'logo-tum.png' };
   var ACTION = {
     new: ['Add an opportunity', 'new'], events: ['Events', 'events'], list: ['Opportunities', 'list'], profile: ['Edit profile', 'profile'],
-    meetings: ['Meetings', 'meetings'], tasks: ['Tasks', 'tasks', 'x'], docs: ['Documents', 'docs', 'x'], reports: ['Chapter reports', 'reports', 'x'],
+    meetings: ['Meetings', 'meetings'], tasks: ['Tasks', 'tasks', 'x'], docs: ['Documents', 'docs', 'x'], reports: ['University reports', 'reports', 'x'],
     news: ['Announcements', 'news', true], subs: ['Student submissions', 'subs', true], people: ['Sign-ups', 'people', true], customize: ['Customize dashboard', 'customize']
   };
   var SIZES = ['s', 'm', 'l'], SIZE_LABEL = { s: 'Small', m: 'Medium', l: 'Wide' };
@@ -158,9 +158,9 @@
       var l = (c.xd.docs || []).slice(0, x ? 8 : 4), T = { 'application/pdf': 'PDF', 'image/jpeg': 'IMG', 'image/png': 'IMG', 'image/webp': 'IMG' };
       return sectionHead('Recent documents', '<button type="button" class="lnk" data-v="docs">Library</button>') + (l.length ? '<ul class="lst">' + l.map(function (d) { return '<li><span><b>' + E(d.title) + '</b><small>' + E(d.category) + ' · ' + E(String(d.created_at).slice(0, 10)) + '</small></span><span class="chip">' + E(T[d.file_type] || (d.file_type.indexOf('word') >= 0 ? 'DOCX' : d.file_type.indexOf('sheet') >= 0 ? 'XLSX' : 'PPTX')) + '</span></li>'; }).join('') + '</ul>' : '<div class="empty"><b>No documents yet</b><button type="button" class="btn s" data-v="docs">Upload a document</button></div>');
     } },
-    reports: { t: 'Chapter reporting', exec: true, size: 'm', render: function (c, x) {
+    reports: { t: 'University reporting', exec: true, size: 'm', render: function (c, x) {
       var mo = c.today.slice(0, 7) + '-01', reps = c.xd.reports || [], ch = c.chapter, list = ch ? [ch] : Object.keys(W.CHAPTERS);
-      return sectionHead('Chapter reporting', '<button type="button" class="lnk" data-v="reports">Open reports</button>') + '<ul class="lst">' + list.map(function (k) { var cur = reps.filter(function (r) { return r.chapter === k && r.report_month === mo; })[0], tot = reps.filter(function (r) { return r.chapter === k && r.status === 'submitted'; }).slice(0, 6).reduce(function (s, r) { return s + r.events_held; }, 0);
+      return sectionHead('University reporting', '<button type="button" class="lnk" data-v="reports">Open reports</button>') + '<ul class="lst">' + list.map(function (k) { var cur = reps.filter(function (r) { return r.chapter === k && r.report_month === mo; })[0], tot = reps.filter(function (r) { return r.chapter === k && r.status === 'submitted'; }).slice(0, 6).reduce(function (s, r) { return s + r.events_held; }, 0);
         return '<li><span><b>' + E(k) + '</b><small>' + tot + ' events in the last 6 reports</small></span><span class="chip ' + (cur && cur.status === 'submitted' ? '' : 'hot') + '">' + (cur ? (cur.status === 'submitted' ? 'Submitted' : 'Draft') : 'Not started') + '</span></li>'; }).join('') + '</ul>';
     } },
     initiatives: { t: 'Collaborations and national initiatives', exec: true, size: 'm', render: function (c, x) {
@@ -180,11 +180,11 @@
         '<h4 class="sub">Events and announcements</h4><div class="tiles">' + tile(ev.filter(function (e) { return e.status === 'published' && e.event_date >= t0; }).length, 'Upcoming events', 'events') + tile(ev.filter(function (e) { return e.status === 'published' && e.event_date < t0; }).length, 'Past events', 'events') + tile(n(ev, 'draft'), 'Event drafts', 'events') + tile(n(an, 'published'), 'Announcements published', 'news') + tile(n(an, 'draft'), 'Announcement drafts', 'news') + '</div>' +
         '<h4 class="sub">Graduate hub</h4><div class="tiles">' + tile(c.gi.length, 'Network sign-ups', 'people') + tile(c.al.length, 'Alert interest', 'people') + tile(n(pf, 'pending'), 'Portfolios to review', 'people', n(pf, 'pending') ? 'hot' : '') + '</div>';
     } },
-    chapter: { t: 'My chapter', size: 'l', render: function (c, x) {
+    chapter: { t: 'My university', size: 'l', render: function (c, x) {
       var ch = chapterOf(c);
-      if (!ch) return sectionHead('My chapter') + '<div class="empty"><b>Choose your chapter</b><p>Pick your university chapter in your profile to see campus activity here.</p><button type="button" class="btn s" data-v="profile">Open profile</button></div>';
+      if (!ch) return sectionHead('My university') + '<div class="empty"><b>Choose your university</b><p>Pick your university in your profile to see campus activity here.</p><button type="button" class="btn s" data-v="profile">Open profile</button></div>';
       var mine = c.ev.filter(function (e) { return e.association === ch && e.status === 'published'; }), up = mine.filter(function (e) { return e.event_date >= c.today; }).sort(function (a, b) { return a.event_date < b.event_date ? -1 : 1; }), past = mine.length - up.length;
-      return '<div class="chh"><img src="/images/' + W.CHAPTERS[ch] + '" alt="" width="56" height="56" loading="lazy"><div><span class="kick">University chapter</span><h3>' + E(ch) + '</h3><p class="muted">' + E(c.meta.university || 'Your campus') + ' · part of ASAKenya</p></div></div><div class="mini"><span><b data-count="' + up.length + '">0</b>upcoming campus events</span><span><b data-count="' + past + '">0</b>held</span><span><b data-count="' + liveOpps(c).length + '">0</b>live opportunities</span></div>' +
+      return '<div class="chh"><img src="/images/' + W.CHAPTERS[ch] + '" alt="" width="56" height="56" loading="lazy"><div><span class="kick">University</span><h3>' + E(ch) + '</h3><p class="muted">' + E(c.meta.university || 'Your campus') + ' · part of ASAKenya</p></div></div><div class="mini"><span><b data-count="' + up.length + '">0</b>upcoming campus events</span><span><b data-count="' + past + '">0</b>held</span><span><b data-count="' + liveOpps(c).length + '">0</b>live opportunities</span></div>' +
         (up.length ? '<div class="cards">' + up.slice(0, x ? 6 : 3).map(function (e) { return evCard(e, c, x); }).join('') + '</div>' : '<div class="empty"><b>No upcoming campus events</b><p>Events published for ' + E(ch) + ' show here.</p><button type="button" class="btn s" data-v="events">Add an event</button></div>');
     } }
   };
